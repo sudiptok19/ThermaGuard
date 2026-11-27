@@ -1,0 +1,71 @@
+"""First-run demo data: two organisations, users and the vehicle registry.
+
+Generated passwords are written ONLY to data/demo_credentials.md (git-ignored, mode 600) and
+never printed or logged. Demo accounts are ready to use; admins can reset them on the Users page.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from thermaguard.backend.auth import generate_password, hash_password, new_id
+from thermaguard.backend.db import Org, User, Vehicle
+from thermaguard.contracts import utcnow
+from thermaguard.settings import ROOT
+
+ORGS = [
+    (
+        "org_vortex",
+        "Vortex Mobility (demo)",
+        ["EV-001", "EV-002", "EV-003", "EV-004", "EV-005"],
+        [
+            ("admin@vortex.example", "Asha Rao (Fleet admin)", "admin"),
+            ("operator@vortex.example", "Ravi Kumar (Operator)", "operator"),
+            ("viewer@vortex.example", "Meera Iyer (Viewer)", "viewer"),
+        ],
+    ),
+    (
+        "org_northwind",
+        "Northwind Logistics (demo)",
+        ["EV-006", "EV-007"],
+        [("admin@northwind.example", "Leo Fernandes (Fleet admin)", "admin")],
+    ),
+]
+CREDENTIALS_FILE = ROOT / "data" / "demo_credentials.md"
+
+
+def seed_if_empty(db: Session) -> bool:
+    if db.scalar(select(Org).limit(1)) is not None:
+        return False
+    now = utcnow()
+    lines = [
+        "# Demo credentials (local only; git-ignored; regenerate by deleting data/thermaguard.db)",
+        "",
+        "| Organisation | E-mail | Role | Password |",
+        "|---|---|---|---|",
+    ]
+    for org_id, name, vehicles, users in ORGS:
+        db.add(Org(org_id=org_id, name=name, created_at=now))
+        db.flush()
+        for vid in vehicles:
+            db.add(Vehicle(vehicle_id=vid, org_id=org_id))
+        for email, display, role in users:
+            pw = generate_password()
+            db.add(
+                User(
+                    user_id=new_id("USR"),
+                    org_id=org_id,
+                    email=email,
+                    display_name=display,
+                    role=role,
+                    password_hash=hash_password(pw),
+                    created_at=now,
+                )
+            )
+            lines.append(f"| {name} | {email} | {role} | `{pw}` |")
+    db.commit()
+    CREDENTIALS_FILE.parent.mkdir(exist_ok=True)
+    CREDENTIALS_FILE.write_text("\n".join(lines) + "\n")
+    CREDENTIALS_FILE.chmod(0o600)
+    return True

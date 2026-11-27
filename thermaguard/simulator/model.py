@@ -80,6 +80,10 @@ SCENARIOS: dict[str, Scenario] = {
 }
 
 
+def scenario_ambient(key: str) -> float:
+    return 42.0 if key == "hot_ambient" else 30.0
+
+
 def intensity_label(x: float) -> str:
     if x > 1:
         return f"×{x:g} · exaggerated demo setting"
@@ -156,7 +160,7 @@ class VehicleSim:
             return None
         self.scenario_elapsed_s += dt
         t = self.scenario_elapsed_s
-        self.ambient_c = 42.0 if self.scenario == "hot_ambient" else 30.0
+        self.ambient_c = scenario_ambient(self.scenario)
         current, charging, mode = self._drive(t)
         self._faults(t)
 
@@ -224,5 +228,7 @@ def make_fleet(n: int = 5, seed: int = 2026) -> dict[str, VehicleSim]:
         vid, sc = DEFAULT_FLEET[i] if i < len(DEFAULT_FLEET) else (f"EV-{i + 1:03d}", "healthy_ride")
         v = VehicleSim(vid, f"PK-{vid[3:]}", seed + i)
         v.set_scenario(sc)
+        v.ambient_c = scenario_ambient(sc)  # start settled, not warming up from 31 °C
+        v.temps_c = [v.ambient_c + 1 + v.rng.uniform(-0.3, 0.3) for _ in v.temps_c]
         fleet[vid] = v
     return fleet

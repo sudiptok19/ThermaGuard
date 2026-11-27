@@ -121,3 +121,10 @@ async def test_publish_loop_sends_keyed_valid_packets():
 def test_intensity_bounds(bad):
     with pytest.raises(ValueError):
         VehicleSim("EV-T", "PK-T", 1).set_scenario("cell_imbalance", bad)
+
+
+def test_fleet_starts_settled_at_each_scenarios_ambient():
+    fleet = make_fleet(5)
+    hot = fleet["EV-004"]
+    assert hot.scenario == "hot_ambient" and min(hot.temps_c) > 42
+    assert max(fleet["EV-001"].temps_c) < 32

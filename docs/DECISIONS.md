@@ -33,3 +33,20 @@ Each rule adds points only after its condition has held continuously (event time
 
 ### D-08 · The processor never drops data silently
 Malformed packets (contract errors) and physically implausible ones (e.g. 500 °C, 9 V cells) go to `vortex_telemetry_rejected` with reasons. Duplicates (same sequence, not newer) and late packets (older than the last accepted) are counted, not scored. A sequence restart or a gap longer than the window resets that vehicle's window. Health goes to `vortex_system_health` every 2 s: events/s, totals, stale vehicles, stream lag and alert latency p50/p95, where alert latency runs from the packet's event time to a Watch/Critical decision.
+
+### D-09 · Backend: stores and serves decisions, never re-scores
+FastAPI consumes `vortex_risk_decisions` and `vortex_system_health` with consumer group `vortex_backend`. It keeps the latest state and about 20 min of chart history per vehicle in memory, and writes every decision (6 h retention) and every incident to SQL (SQLite by default, PostgreSQL via `DATABASE_URL`).
+- **Incidents** open on entering Watch/Critical, or on dropping into Sensor fault from an evaluated state. Each transition appends an audit event. An incident closes only on Normal. Acknowledging records who, when and a note, but never changes the risk state.
+- **Live feed** (`/ws/fleet`): alerts are queued in order and never coalesced, while vehicle updates are latest-wins per vehicle. A slow client misses chart frames, never alerts. A client whose alert queue overflows is disconnected rather than silently losing alerts.
+- **Registered but never-seen vehicles** show as Unknown, never Normal.
+
+### D-10 · Security and tenancy built in from the start
+- **Passwords:** Argon2id. Login failures return one generic message, take the same time whether or not the account exists, and lock the account for 5 min after 5 failures.
+- **Sessions:** the HttpOnly SameSite=Lax cookie `tg_session` is stored only as a SHA-256 digest, with an 8 h idle and 24 h absolute limit. Cookie writes need the per-session `X-CSRF-Token`.
+- **Roles:** admin > operator > viewer. Acknowledging needs operator; users, API keys and simulation need admin.
+- **API keys** `tgk_…` are read-only, stored as SHA-256 and revocable, and shown only once. The same applies to generated temporary passwords, which force a password change at first sign-in.
+- **Tenancy:** a vehicle registry maps each vehicle to an organisation. Every query is scoped to the caller's organisation, and another organisation's resource answers 404. The WebSocket requires a session (close code 4401) and refuses cross-site origins (1008).
+- **Demo data:** first-run seed creates two demo organisations. Their generated passwords go only to `data/demo_credentials.md` (git-ignored, mode 600) and are never printed or logged.
+
+### D-11 · Local all-in-one mode
+Without Kafka settings (or with `STREAM_MODE=local`), the backend runs the simulator and processor in-process on the in-memory bus. The same code paths run offline, and the dashboard reports `stream_mode: local`. With Condense, they run as separate processes over Kafka.
