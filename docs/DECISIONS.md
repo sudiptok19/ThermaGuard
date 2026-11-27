@@ -18,3 +18,6 @@ macOS marks the editable-install `.pth` file in `~/Documents` as hidden, and Pyt
 
 ### D-05 · Secrets
 Credentials live only in `.env` (git-ignored). `KafkaSettings` hides username and password from its `repr`, and scripts print only non-secret results.
+
+### D-06 · Simulator: a simple heat-balance model per cell group
+Each of a pack's 4 cell groups gains heat from I²R and from an injected fault, loses it to ambient, and shares it with its neighbours. Fault scenarios add heat and a voltage sag to one group. This produces localizable signals: a rising slope, a growing spread, and a voltage outlier in that group. The physics is illustrative and the data is labelled synthetic. Faults build over about 90 s; `intensity` scales them (×0.25–×3, and above ×1 is labelled "exaggerated demo setting"). The control API binds to 127.0.0.1 and is reached only through the backend's admin endpoints.
