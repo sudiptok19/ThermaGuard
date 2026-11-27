@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# One-command demo.  ./scripts/run.sh condense   (Condense Kafka, needs .env)
+#                    ./scripts/run.sh local      (offline: everything in one process)
+# Ports: BACKEND_PORT (default 8000), UI_PORT (5173), SIM_PORT (8100). Ctrl-C stops everything.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+MODE="${1:-condense}"
+BACKEND_PORT="${BACKEND_PORT:-8000}"
+UI_PORT="${UI_PORT:-5173}"
+SIM_PORT="${SIM_PORT:-8100}"
+LOGS="data/logs"
+mkdir -p "${LOGS}"
+PIDS=()
+
+say() { printf '\033[1;32m▸\033[0m %s\n' "$*"; }
+killtree() {  # a process and all its descendants (npx → node, uv → python …)
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do killtree "${child}"; done
+  kill "$1" 2>/dev/null || true
+}
+cleanup() {
+  trap - EXIT INT TERM
+  say "stopping…"
+  for pid in "${PIDS[@]:-}"; do [ -n "${pid}" ] && killtree "${pid}"; done
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+for port in "${BACKEND_PORT}" "${UI_PORT}" "${SIM_PORT}"; do
+  if lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "port ${port} is in use; set BACKEND_PORT / UI_PORT / SIM_PORT to free ports" >&2
+    exit 1
+  fi
+done
+
+wait_http() {  # url name seconds
+  for _ in $(seq 1 "$3"); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done
+  echo "$2 did not start; see ${LOGS}/" >&2
+  exit 1
+}
+
+[ -d frontend/node_modules ] || (cd frontend && npm ci --no-audit --no-fund >/dev/null)
+
+if [ "${MODE}" = "condense" ]; then
+  say "checking the Condense Kafka connection…"
+  uv run python -m scripts.kafka_check
+  say "simulator → vortex_telemetry_raw (SYNTHETIC data)"
+  uv run python -m thermaguard.simulator --vehicles 7 --control-port "${SIM_PORT}" >"${LOGS}/simulator.log" 2>&1 &
+  PIDS+=($!)
+  say "risk processor → vortex_risk_decisions"
+  uv run python -m thermaguard.processor >"${LOGS}/processor.log" 2>&1 &
+  PIDS+=($!)
+  export SIM_CONTROL_URL="http://127.0.0.1:${SIM_PORT}"
+elif [ "${MODE}" = "local" ]; then
+  export STREAM_MODE=local
+  say "local mode: simulator + processor run inside the backend (no Kafka)"
+else
+  echo "usage: $0 [condense|local]" >&2
+  exit 2
+fi
+
+say "backend on :${BACKEND_PORT}"
+uv run uvicorn thermaguard.backend.main:app --host 127.0.0.1 --port "${BACKEND_PORT}" >"${LOGS}/backend.log" 2>&1 &
+PIDS+=($!)
+wait_http "http://127.0.0.1:${BACKEND_PORT}/api/healthz" backend 40
+
+say "dashboard on :${UI_PORT}"
+(cd frontend && THERMAGUARD_BACKEND="http://127.0.0.1:${BACKEND_PORT}" npx vite --host 127.0.0.1 --port "${UI_PORT}" --strictPort) \
+  >"${LOGS}/dashboard.log" 2>&1 &
+PIDS+=($!)
+wait_http "http://127.0.0.1:${UI_PORT}" dashboard 40
+
+cat <<MSG
+
+  ThermaGuard is running (${MODE} mode). Advisory prototype · synthetic data · illustrative thresholds.
+    Dashboard   http://localhost:${UI_PORT}    (demo sign-in: data/demo_credentials.md)
+    API docs    http://localhost:${BACKEND_PORT}/docs
+    Logs        ${LOGS}/
+  Press Ctrl-C to stop.
+MSG
+wait

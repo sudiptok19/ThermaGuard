@@ -1,14 +1,38 @@
 # ThermaGuard: Configure 2026
 
-Explainable thermal-safety monitoring for two-wheeler EV batteries, built on Condense (Kafka). Advisory only: it does not replace or override the vehicle BMS. Demo data is synthetic and thresholds are illustrative.
+Explainable thermal-safety monitoring for two-wheeler EV batteries, streaming on **Condense (Kafka)**.
+**Advisory only:** it is not a certified thermal-runaway predictor and never overrides the vehicle BMS.
+All data is **synthetic** and all thresholds are **illustrative**.
 
-- `frontend/`: pre-built dashboard (disclosed, see `docs/DISCLOSURE.md`). Run it with `cd frontend && npm install && npm run dev`, or open `/?demo=1` for offline playback.
-- Backend and Condense pipeline: built during the event (in progress). See `docs/DECISIONS.md`.
-
-```bash
-uv sync                                         # Python 3.12 deps
-uv run pytest                                   # tests
-uv run python -m scripts.kafka_check --roundtrip  # check the Condense connection (needs .env)
+```
+simulator ──► vortex_telemetry_raw ──► risk processor ──► vortex_risk_decisions ──► backend ──► dashboard
+                                          ├─► vortex_telemetry_rejected  (invalid packets + reasons)
+                                          └─► vortex_system_health       (rates, lag, alert latency)
 ```
 
-Secrets: copy `.env.example` to `.env` and fill it in locally. Never commit it.
+- **Simulator** (`thermaguard/simulator`): per-cell-group heat model, 8 scenarios (cell imbalance, post-charge heating, sensor dropout, recovery …), fault intensity ×0.25–×3.
+- **Risk processor** (`thermaguard/processor`, pure engine in `thermaguard/engine`): event-time features, persistence-gated rules with points, hysteresis state machine (Normal / Watch / Critical / Sensor fault / Recovering), group localization, plain-language explanation and advisory action.
+- **Backend** (`thermaguard/backend`): FastAPI, incidents with audit trail, sign-in, roles, organisation scoping, API keys, WebSocket live feed.
+- **Dashboard** (`frontend/`): pre-built before the event and disclosed (`docs/DISCLOSURE.md`).
+
+## Run
+
+```bash
+uv sync
+cp .env.example .env              # then fill in your Condense credentials (never commit .env)
+./scripts/run.sh condense         # pipeline on Condense Kafka
+./scripts/run.sh local            # offline: same code on an in-memory bus
+```
+
+Open http://localhost:5173 and sign in with an account from `data/demo_credentials.md` (generated on first run, git-ignored).
+Then use the simulation bar as admin, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical (G4) in about 2½ min.
+
+## Develop
+
+```bash
+uv run pytest                                      # tests
+uv run ruff check . && uv run ruff format --check .
+uv run python -m scripts.kafka_check --roundtrip  # Condense connection check (non-secret output)
+```
+
+Docs: `docs/DECISIONS.md` (why things are built this way) · `docs/PROGRESS.md` · `docs/DISCLOSURE.md` · `frontend/README.md` (API contract).
