@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Loader2, Lock } from 'lucide-react'
+import { Brand } from '@/components/Brand'
+import { Button } from '@/components/ui/button'
+import { Alert, Card, Input, Label } from '@/components/ui/primitives'
+import { ApiError } from '@/api/http'
+import { safeNext } from '@/lib/redirect'
+import { useAuth } from '@/stores/auth'
+
+const schema = z.object({
+  email: z.email('Enter a valid work e-mail'),
+  password: z.string().min(1, 'Enter your password'),
+})
+type FormValues = z.infer<typeof schema>
+
+export function LoginPage() {
+  const { status, me, login } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [error, setError] = useState<string | null>(null)
+  const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
+
+  if (status === 'authenticated' && me) {
+    return <Navigate to={me.must_change_password ? '/change-password' : safeNext(params.get('next'))} replace />
+  }
+
+  const onSubmit = form.handleSubmit(async (v) => {
+    setError(null)
+    try {
+      const m = await login(v.email, v.password)
+      navigate(m.must_change_password ? '/change-password' : safeNext(params.get('next')), { replace: true })
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not reach the server. Try again.')
+    }
+  })
+
+  return (
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <div className="hidden flex-col justify-between bg-[#064e3b] p-10 text-emerald-50 lg:flex">
+        <div className="flex items-center gap-2 text-white">
+          <Brand compact />
+          <span className="font-semibold">ThermaGuard</span>
+        </div>
+        <div>
+          <h2 className="text-3xl font-semibold leading-tight text-white">
+            Explainable thermal-safety intelligence for EV fleets.
+          </h2>
+          <p className="mt-3 max-w-md text-emerald-100/90">
+            Early-warning signals from battery telemetry, with the evidence behind every alert and a
+            clear next step for your operators.
+          </p>
+        </div>
+        <p className="text-xs text-emerald-100/70">
+          Advisory decision support only. Not a certified safety system; the vehicle BMS retains
+          authority. Demo telemetry is synthetic.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-center bg-background p-6">
+        <Card className="w-full max-w-sm border-0 p-0 shadow-none sm:border sm:p-8 sm:shadow-xs">
+          <div className="mb-6 lg:hidden">
+            <Brand />
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Use your organization account.</p>
+          <form className="mt-6 grid gap-4" onSubmit={onSubmit} noValidate>
+            {error && <Alert variant="destructive">{error}</Alert>}
+            <div className="grid gap-1.5">
+              <Label htmlFor="email">Work e-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                aria-invalid={!!form.formState.errors.email}
+                {...form.register('email')}
+              />
+              {form.formState.errors.email && (
+                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              )}
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={!!form.formState.errors.password}
+                {...form.register('password')}
+              />
+              {form.formState.errors.password && (
+                <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+              )}
+            </div>
+            <Button type="submit" disabled={form.formState.isSubmitting} className="mt-1">
+              {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <Lock />}
+              Sign in
+            </Button>
+          </form>
+          {import.meta.env.DEV && (
+            <p className="mt-6 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Local demo: accounts are in <code>data/demo_credentials.md</code>.
+            </p>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}

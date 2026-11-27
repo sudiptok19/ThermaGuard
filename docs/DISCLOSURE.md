@@ -1,0 +1,30 @@
+# Configure 2026: disclosure
+
+Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov 00:00 IST → Sun 29 Nov 23:59 IST). A pre-built frontend and AI tools are allowed **if disclosed**.
+
+## 1. Pre-built frontend (reused, built before the event)
+
+- `frontend/` was built **before** the event window. Its files were last modified on 24 Nov 2026. It was imported unchanged as this repository's **first commit** on 28 Nov 2026 (00:3x IST).
+- Stack: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui-style components (Radix), TanStack Query/Table, Zustand, Recharts, MSW (offline demo only).
+- It contains **no backend logic**: no risk scoring, no stream processing, no persistence. It calls the HTTP/WebSocket contract in `frontend/README.md` and hides features a backend doesn't provide.
+- Changes made to it during the event are listed here with commit hashes: ‹none yet›.
+
+## 2. Built during the event window
+
+- Everything outside `frontend/` (backend API, Condense pipeline, risk engine, persistence, data adapters) is written from scratch in this repository during the window. See the git history.
+- Design ideas came from our own earlier prototype work (architecture notes and decision log); no backend source code was copied.
+
+## 3. Recorded demo data
+
+- `frontend/public/demo/playback.bin` is a **synthetic** 10-minute recording made before the event by our own earlier prototype simulator. It is used only by the clearly labelled offline playback mode (`/?demo=1`). It is **not** the output of this contest pipeline.
+- All thresholds shown are **illustrative**, not validated safety limits.
+
+## 4. AI tools
+
+- **Claude Code (Anthropic, Claude Opus 5.5)** was used for code generation, tests and documentation, before the event (frontend) and during it (backend/pipeline). Team members ‹names› directed, reviewed and tested all of the work.
+- No other teams' code or personal data was given to any AI tool. Event credentials are kept in a git-ignored `.env`.
+- Incident: on 28 Nov 2026 (~00:35 IST) a Condense username and password were accidentally pasted into the AI chat. The assistant did not use, store or commit them. ‹The password was changed at HH:MM IST / organisers informed›.
+
+## 5. Safety framing
+
+ThermaGuard is advisory decision support. It is not a certified thermal-runaway predictor, and it never bypasses or overrides the vehicle BMS. Mitigations shown are recommendations only.

@@ -1,0 +1,98 @@
+// Typed API surface (mirrors backend/api/*). All calls are same-origin via the Vite proxy.
+import { request } from './http'
+import type {
+  ApiKeyOut,
+  CreatedApiKey,
+  CreatedUser,
+  HistoryPoint,
+  Incident,
+  IncidentDetail,
+  Me,
+  Role,
+  SystemHealth,
+  UserOut,
+  VehicleDetail,
+  VehicleSummary,
+} from '@/types/contracts'
+
+export interface ScenarioInfo {
+  key: string
+  label: string
+  description: string
+  expected: string
+}
+
+export interface SimVehicle {
+  vehicle_id: string
+  scenario: string
+  scenario_label: string
+  scenario_elapsed_s: number
+  paused: boolean
+  intensity: number
+  intensity_label: string
+}
+
+export interface EngineConfig {
+  illustrative: boolean
+  rules: {
+    fast_temperature_rise: { slope_c_per_min: number }
+    high_thermal_spread: { spread_c: number }
+    voltage_outlier: { deviation_v: number }
+    idle_heating: { slope_c_per_min: number }
+    high_absolute_temperature: { warning_band_c: number }
+  }
+  score_bands: { watch: number; critical: number; clear: number }
+}
+
+const enc = encodeURIComponent
+
+export const api = {
+  // auth
+  me: () => request<Me>('/api/auth/me', { skipAuthRedirect: true }),
+  login: (email: string, password: string) =>
+    request<Me>('/api/auth/login', { json: { email, password }, skipAuthRedirect: true }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>('/api/auth/change-password', { json: { current_password, new_password } }),
+
+  // fleet
+  fleet: () => request<VehicleSummary[]>('/api/fleet'),
+  vehicle: (id: string) => request<VehicleDetail>(`/api/vehicles/${enc(id)}`),
+  history: (id: string, seconds = 300) =>
+    request<HistoryPoint[]>(`/api/vehicles/${enc(id)}/history?seconds=${seconds}`),
+  config: () => request<EngineConfig>('/api/config'),
+  health: () => request<SystemHealth>('/api/health'),
+
+  // incidents
+  incidents: (p: { vehicle_id?: string; open?: boolean; limit?: number } = {}) => {
+    const q = new URLSearchParams()
+    if (p.vehicle_id) q.set('vehicle_id', p.vehicle_id)
+    if (p.open !== undefined) q.set('open', String(p.open))
+    q.set('limit', String(p.limit ?? 200))
+    return request<Incident[]>(`/api/incidents?${q}`)
+  },
+  incident: (id: string) => request<IncidentDetail>(`/api/incidents/${enc(id)}`),
+  acknowledge: (id: string, note?: string) =>
+    request<Incident>(`/api/incidents/${enc(id)}/ack`, { json: { note: note || null } }),
+
+  // simulation (admin)
+  scenarios: () => request<ScenarioInfo[]>('/api/scenarios'),
+  simVehicles: () => request<SimVehicle[]>('/api/scenarios/vehicles'),
+  setScenario: (vid: string, scenario: string, intensity: number) =>
+    request<unknown>(`/api/scenarios/${enc(vid)}`, { json: { scenario, intensity } }),
+  pause: (vid: string) => request<unknown>(`/api/scenarios/${enc(vid)}/pause`, { method: 'POST' }),
+  resume: (vid: string) =>
+    request<unknown>(`/api/scenarios/${enc(vid)}/resume`, { method: 'POST' }),
+
+  // administration (admin)
+  users: () => request<UserOut[]>('/api/users'),
+  createUser: (body: { email: string; display_name: string; role: Role }) =>
+    request<CreatedUser>('/api/users', { json: body }),
+  updateUser: (id: string, body: { role?: Role; is_active?: boolean; display_name?: string }) =>
+    request<UserOut>(`/api/users/${enc(id)}`, { method: 'PATCH', json: body }),
+  resetPassword: (id: string) =>
+    request<{ temporary_password: string }>(`/api/users/${enc(id)}/reset-password`, { json: {} }),
+  apiKeys: () => request<ApiKeyOut[]>('/api/api-keys'),
+  createApiKey: (name: string) => request<CreatedApiKey>('/api/api-keys', { json: { name } }),
+  revokeApiKey: (id: string) => request<void>(`/api/api-keys/${enc(id)}`, { method: 'DELETE' }),
+}

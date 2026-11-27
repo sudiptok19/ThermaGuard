@@ -1,0 +1,32 @@
+# Secrets: event credentials live ONLY in .env (never committed, never pasted into AI tools)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p12
+client.properties
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / build
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Local data
+data/
+*.db
+*.db-*
+
+# OS / editor
+.DS_Store
+* 2.*
