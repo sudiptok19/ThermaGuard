@@ -1,0 +1,43 @@
+# ILLUSTRATIVE thresholds for a hackathon prototype on SYNTHETIC data.
+# They are NOT validated safety limits and must not be used to make real safety decisions.
+illustrative: true
+
+window_s: 60            # rolling event-time window for features
+min_valid_points: 20    # fewer valid points in the window => Unknown (never Normal)
+stale_after_s: 15       # no packet for this long => visibility lost
+expected_interval_s: 1  # simulator cadence; used to count gaps
+
+rules:
+  fast_temperature_rise:      # hottest reading rising quickly
+    slope_c_per_min: 1.0
+    persist_s: 20
+    points: 25
+  high_thermal_spread:        # hottest vs coolest group, and growing
+    spread_c: 6.0
+    persist_s: 20
+    points: 20
+    growing_bonus_points: 10
+  voltage_outlier:            # one group's voltage far from the median of the others
+    deviation_v: 0.10
+    persist_s: 30
+    points: 20
+  idle_heating:               # temperature rising while parked / not charging
+    slope_c_per_min: 0.5
+    idle_current_a: 2.0
+    persist_s: 60
+    points: 30
+  high_absolute_temperature:  # contributes, but never Watch on its own
+    warning_band_c: 55.0
+    points: 15
+  bms_fault:
+    points: 40
+
+score_bands:
+  watch: 40      # score >= watch for `enter_persist_s` => Watch
+  critical: 65   # score >= critical for `enter_persist_s` => Critical
+  clear: 20      # score <= clear for `exit_persist_s` => Recovering, then Normal
+
+hysteresis:
+  enter_persist_s: 10
+  exit_persist_s: 60
+  recovering_hold_s: 60
