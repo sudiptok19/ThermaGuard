@@ -141,7 +141,8 @@ class VehicleSim:
             heat[3] = 30.0 * self.intensity * ramp
             volt[3] = -0.16 * self.intensity * ramp
         elif self.scenario == "post_charge_heating":
-            heat[2] = 14.0 * self.intensity * ramp
+            # a persistent fault that keeps growing (8 W rising towards 40 W)
+            heat[2] = min(40.0, 8.0 + 0.08 * t) * self.intensity * ramp
             volt[2] = -0.06 * self.intensity * ramp
         elif self.scenario == "recovery":
             # residual fault decays away

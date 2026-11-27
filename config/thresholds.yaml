@@ -21,11 +21,11 @@ rules:
     deviation_v: 0.10
     persist_s: 30
     points: 20
-  idle_heating:               # temperature rising while parked / not charging
-    slope_c_per_min: 0.5
+  idle_heating:               # temperature rising while parked / not charging: unexplained heat,
+    slope_c_per_min: 0.5      # so it reaches Watch on its own
     idle_current_a: 2.0
     persist_s: 60
-    points: 30
+    points: 40
   high_absolute_temperature:  # contributes, but never Watch on its own
     warning_band_c: 55.0
     points: 15
