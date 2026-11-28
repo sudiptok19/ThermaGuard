@@ -43,6 +43,7 @@ from thermaguard.backend.db import (
 from thermaguard.backend.live import Live
 from thermaguard.backend.messaging import E164, mask_phone
 from thermaguard.backend.push import allowed_endpoint
+from thermaguard.backend.report import build_incident_pdf
 from thermaguard.contracts import (
     STATE_PRIORITY,
     HistoryPoint,
@@ -501,6 +502,36 @@ def generate_incident_briefing(
     db.add(out)
     db.commit()
     return {"configured": True, "sources": lv.briefing.sources(), "briefing": briefing_out(out, b.note)}
+
+
+@router.get("/incidents/{incident_id}/report.pdf")
+def incident_report_pdf(
+    incident_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> Response:
+    """Download the incident as a PDF report (summary, evidence, timeline, latest briefing)."""
+    lv = live(request)
+    row = incident_for(db, lv, p, incident_id)
+    inc = Incident.model_validate_json(row.payload)
+    evs = db.scalars(
+        select(IncidentEventRow)
+        .where(IncidentEventRow.incident_id == incident_id)
+        .order_by(IncidentEventRow.at)
+    ).all()
+    pdf = build_incident_pdf(
+        inc,
+        [IncidentEvent.model_validate_json(e.payload) for e in evs],
+        lv.decisions.get(inc.vehicle_id),
+        briefing_out(latest_briefing(db, incident_id)),
+        org_name=p.org_name,
+        generated_by=p.display_name,
+        now=utcnow(),
+    )
+    name = f"ThermaGuard_{inc.vehicle_id}_{incident_id}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )
 
 
 # ---------------------------------------------------------------- rider app (SIMULATED)

@@ -38,6 +38,8 @@ The rider notifier is used from Condense when it is connected (`kafka_check --no
 
 Only synthetic battery data is sent to any AI (no names or numbers), and AI text that fails a safety check is discarded.
 
+**Incident PDF report:** on the Incidents page, open an incident and click **PDF report**, or use **Download PDF report** on the vehicle page. The report has the summary, rule evidence, sensor snapshot, full audit timeline and the latest briefing, with the advisory and synthetic-data disclaimers.
+
 **Live pipeline:** the **Live pipeline** page in the sidebar shows the real Condense flow with live rates on every topic. It also measures where each stream service runs, using Kafka's consumer groups: the risk engine and rider notifier show "Runs in Condense". Good for the demo video.
 
 **Simulated rider app:** open http://localhost:5173/rider/EV-002 (signed in) next to the dashboard. When EV-002 turns Critical, the phone screen turns red with what to do; "I have stopped and moved away" acknowledges it. Without an acknowledgement for 60 s, the operator gets a "rider unresponsive" alert. Every step is on the incident timeline.

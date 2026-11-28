@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCheck } from 'lucide-react'
+import { CheckCheck, FileDown } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { DataTable } from '@/components/DataTable'
 import { columnHelper } from '@/lib/table'
@@ -113,10 +113,17 @@ function IncidentDialog({ incident, onClose }: { incident: Incident; onClose: ()
           </h4>
           {detail.data ? <IncidentTimeline events={detail.data.events} /> : <Spinner />}
         </div>
-        <div className="flex justify-between gap-2">
-          <Button variant="outline" asChild>
-            <Link to={`/vehicles/${encodeURIComponent(inc.vehicle_id)}`}>Open vehicle</Link>
-          </Button>
+        <div className="flex flex-wrap justify-between gap-2">
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link to={`/vehicles/${encodeURIComponent(inc.vehicle_id)}`}>Open vehicle</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={api.incidentReportUrl(inc.incident_id)} download>
+                <FileDown /> PDF report
+              </a>
+            </Button>
+          </div>
           {!inc.closed_at && !inc.acknowledged_by && hasRole(me, 'operator') && <AckDialog incident={inc} size="default" />}
         </div>
       </DialogContent>

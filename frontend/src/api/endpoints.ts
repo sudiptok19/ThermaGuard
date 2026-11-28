@@ -118,6 +118,8 @@ export const api = {
     return request<Incident[]>(`/api/incidents?${q}`)
   },
   incident: (id: string) => request<IncidentDetail>(`/api/incidents/${enc(id)}`),
+  /** PDF report download (same-origin link; the session cookie authenticates it). */
+  incidentReportUrl: (id: string) => `/api/incidents/${enc(id)}/report.pdf`,
   incidentBriefing: (id: string) => request<BriefingResponse>(`/api/incidents/${enc(id)}/briefing`),
   generateBriefing: (id: string) =>
     request<BriefingResponse>(`/api/incidents/${enc(id)}/briefing`, { method: 'POST' }),

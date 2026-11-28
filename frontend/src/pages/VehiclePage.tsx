@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Siren, Smartphone } from 'lucide-react'
+import { ArrowLeft, FileDown, Siren, Smartphone } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { Spinner } from '@/components/common'
 import { EvidencePanel } from '@/components/EvidencePanel'
@@ -252,6 +252,15 @@ export function VehiclePage() {
                   {latest.incident_id} · {latest.closed_at ? 'closed' : 'open'}
                   {(incidents.data?.length ?? 0) > 1 && ` · ${incidents.data!.length} incidents total`}
                 </p>
+              )}
+              {latest && (
+                <a
+                  href={api.incidentReportUrl(latest.incident_id)}
+                  download
+                  className="mt-1 inline-flex w-fit items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <FileDown className="size-3.5" aria-hidden="true" /> Download PDF report
+                </a>
               )}
             </CardHeader>
             <CardContent>

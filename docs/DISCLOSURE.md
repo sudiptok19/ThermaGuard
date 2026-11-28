@@ -15,6 +15,7 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
   - 29 Nov: **Live pipeline page** (`docs/DECISIONS.md` D-22). New: `frontend/src/pages/PipelinePage.tsx` (route `/pipeline`). Changed: a nav item in `AppLayout.tsx`, the route in `router.tsx`, the `PipelineView` type and call in `api/endpoints.ts`, and a small flow animation in `index.css`. Commit: see `git log -- frontend/src/pages/PipelinePage.tsx`.
   - 29 Nov: **chart scale and simulation-panel fixes.** `TimeSeriesChart.tsx` gained a minimum y-range (`minSpan`, tested in `components.test.tsx`) so sensor noise on a healthy pack isn't stretched over the whole chart. `VehiclePage.tsx` uses it, and fixes the risk-score axis at 0–100 so the Watch and Critical lines are always visible. `ScenarioBar.tsx` retries after a backend restart instead of staying "unavailable". Commit: see `git log -- frontend/src/components/TimeSeriesChart.tsx`.
   - 29 Nov: **AI incident briefing card** (`docs/DECISIONS.md` D-23). New: `frontend/src/components/BriefingCard.tsx`. Changed: the card on `VehiclePage.tsx`, and two calls in `api/endpoints.ts`. Commit: see `git log -- frontend/src/components/BriefingCard.tsx`.
+  - 29 Nov: **PDF report links** (`docs/DECISIONS.md` D-24): a "PDF report" button in `IncidentsPage.tsx`, a "Download PDF report" link in `VehiclePage.tsx`, and `incidentReportUrl` in `api/endpoints.ts`.
 
 ## 2. Built during the event window
 
