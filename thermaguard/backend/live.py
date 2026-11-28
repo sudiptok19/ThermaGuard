@@ -20,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 
 from thermaguard.backend.db import DecisionRow, Vehicle
 from thermaguard.backend.incidents import Change, IncidentService
+from thermaguard.backend.push import REMINDER_AFTER_S, PushService
 from thermaguard.backend.rider import RiderService, RiderUpdate
 from thermaguard.bus import Bus
 from thermaguard.contracts import (
@@ -108,8 +109,9 @@ class Hub:
 
 
 class Live:
-    def __init__(self, sm: sessionmaker, topics: Topics) -> None:
+    def __init__(self, sm: sessionmaker, topics: Topics, push: PushService | None = None) -> None:
         self.sm, self.topics = sm, topics
+        self.push = push or PushService(sm)
         self.hub = Hub()
         self.incidents = IncidentService()
         self.rider = RiderService(self.incidents)
@@ -196,11 +198,14 @@ class Live:
             if org is None:
                 continue
             self.hub.broadcast(org, RiderAlertMsg(rider_alert=u.view, sent_at=now).model_dump_json())
+            if u.push is not None:
+                self.push.alert(u.view, reminder=u.push == "reminder")
             if u.incident_change is not None:
                 self.publish_change(org, u.incident_change)
 
     def check_rider_timeouts(self) -> None:
         with self.sm() as db:
+            self.publish_rider(self.rider.check_reminders(db, REMINDER_AFTER_S))
             self.publish_rider(self.rider.check_unresponsive(db))
 
     def publish_change(self, org: str, c: Change) -> None:

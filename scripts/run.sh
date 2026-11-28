@@ -8,6 +8,8 @@
 #   ./scripts/run.sh local [--fresh]      offline: everything in one process, no Kafka
 #   --fresh   archive the demo database (data/archive/) and start clean, with new demo logins
 # Ports: BACKEND_PORT (default 8000), UI_PORT (5173), SIM_PORT (8100). Ctrl-C stops everything.
+# UI_HOST=0.0.0.0 also serves the dashboard to phones on the same Wi-Fi (rider app demo);
+# the default 127.0.0.1 keeps it on this machine only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="condense"
@@ -23,6 +25,7 @@ for arg in "$@"; do
 done
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 UI_PORT="${UI_PORT:-5173}"
+UI_HOST="${UI_HOST:-127.0.0.1}"
 SIM_PORT="${SIM_PORT:-8100}"
 LOGS="data/logs"
 mkdir -p "${LOGS}"
@@ -100,7 +103,7 @@ PIDS+=($!)
 wait_http "http://127.0.0.1:${BACKEND_PORT}/api/healthz" backend 40
 
 say "dashboard on :${UI_PORT}"
-(cd frontend && THERMAGUARD_BACKEND="http://127.0.0.1:${BACKEND_PORT}" npx vite --host 127.0.0.1 --port "${UI_PORT}" --strictPort) \
+(cd frontend && THERMAGUARD_BACKEND="http://127.0.0.1:${BACKEND_PORT}" npx vite --host "${UI_HOST}" --port "${UI_PORT}" --strictPort) \
   >"${LOGS}/dashboard.log" 2>&1 &
 PIDS+=($!)
 wait_http "http://127.0.0.1:${UI_PORT}" dashboard 40
@@ -114,4 +117,8 @@ cat <<MSG
     Logs        ${LOGS}/
   Press Ctrl-C to stop.
 MSG
+if [ "${UI_HOST}" != "127.0.0.1" ]; then
+  lan="$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')"
+  [ -n "${lan}" ] && echo "    Phone (same Wi-Fi): http://${lan}:${UI_PORT}/rider/EV-002   (see README: phone alerts)"
+fi
 wait

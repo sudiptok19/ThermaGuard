@@ -82,6 +82,18 @@ export const api = {
   riderAck: (alertId: string) =>
     request<RiderAlertView>(`/api/rider/alerts/${enc(alertId)}/ack`, { method: 'POST' }),
 
+  // rider phone alerts (Web Push)
+  pushConfig: (vehicleId?: string) =>
+    request<{ enabled: boolean; public_key: string; registered_phones?: number }>(
+      `/api/push/config${vehicleId ? `?vehicle_id=${enc(vehicleId)}` : ''}`,
+    ),
+  pushSubscribe: (vehicle_id: string, subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ subscription_id: string; vehicle_id: string }>('/api/push/subscriptions', {
+      json: { vehicle_id, subscription },
+    }),
+  pushUnsubscribe: (endpoint: string) =>
+    request<void>('/api/push/subscriptions', { method: 'DELETE', json: { endpoint } }),
+
   // simulation (admin)
   scenarios: () => request<ScenarioInfo[]>('/api/scenarios'),
   simVehicles: () => request<SimVehicle[]>('/api/scenarios/vehicles'),

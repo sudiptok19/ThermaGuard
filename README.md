@@ -13,7 +13,7 @@ simulator ──► vortex_telemetry_raw ──► risk processor ──► vort
 
 - **Simulator** (`thermaguard/simulator`): per-cell-group heat model, 8 scenarios (cell imbalance, post-charge heating, sensor dropout, recovery …), fault intensity ×0.25–×3.
 - **Risk processor**, deployed **inside Condense** as the Transform `thermaguard-risk-engine` (`Dockerfile`, see `docs/DECISIONS.md` D-17) (`thermaguard/processor`, pure engine in `thermaguard/engine`): event-time features, persistence-gated rules with points, hysteresis state machine (Normal / Watch / Critical / Sensor fault / Recovering), group localization, plain-language explanation and advisory action.
-- **Rider notifier** (`thermaguard/notifier`, same image with `SERVICE=notifier`): turns state changes into rider warnings. Critical → a full-screen warning the rider must acknowledge; Watch → a quiet advisory; plus "monitoring unavailable" and "cleared" notices (D-18).
+- **Rider notifier**, deployed **inside Condense** as its own Transform `thermaguard-rider-notifier` (`thermaguard/notifier`, same image with `SERVICE=notifier`): turns state changes into rider warnings. Critical → a full-screen warning the rider must acknowledge; Watch → a quiet advisory; plus "monitoring unavailable" and "cleared" notices (D-18).
 - **Backend** (`thermaguard/backend`): FastAPI, incidents with audit trail, rider-warning delivery and "rider unresponsive" escalation after 60 s, sign-in, roles, organisation scoping, API keys, WebSocket live feed.
 - **Dashboard** (`frontend/`): pre-built before the event and disclosed (`docs/DISCLOSURE.md`).
 
@@ -32,6 +32,12 @@ In `condense` mode the risk engine runs **inside Condense** (Pipelines → Trans
 The rider notifier is used from Condense when it is connected (`kafka_check --notifier`); otherwise the launcher starts one locally.
 
 **Simulated rider app:** open http://localhost:5173/rider/EV-002 (signed in) next to the dashboard. When EV-002 turns Critical, the phone screen turns red with what to do; "I have stopped and moved away" acknowledges it. Without an acknowledgement for 60 s, the operator gets a "rider unresponsive" alert. Every step is on the incident timeline.
+
+**Phone alerts (Web Push):** in the rider app, tap **Enable alerts** and allow notifications. Warnings then appear as system notifications on top of other apps (e.g. navigation), even with the page closed. On this laptop it works at once in Chrome (macOS: allow Chrome in System Settings → Notifications). To show it on an **Android phone** on the same Wi-Fi:
+1. Start with `UI_HOST=0.0.0.0 ./scripts/run.sh condense`; it prints the phone address (`http://<laptop-ip>:5173/rider/EV-002`). Allow incoming connections if macOS asks.
+2. On the phone, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it, enter `http://<laptop-ip>:5173`, and tap **Relaunch**. (Push only works on secure pages; this developer setting treats the laptop as secure for the demo. Turn it off afterwards.)
+3. Open the phone address, sign in, tap **Enable alerts**, and allow. A "ThermaGuard alerts are on" notification confirms it.
+4. Open a navigation app, then trigger EV-002 from the laptop (`demo_story` or the simulation bar). The Critical warning pops up over the navigation app. If it only appears in the notification shade, long-press it → settings → turn on **Pop on screen**.
 
 **Deploying the rider notifier in Condense:** create the topic `vortex_rider_alerts` in the sandbox UI, publish a new version of the Transform from `main`, and deploy it a second time with the same `KAFKA_*` variables plus `SERVICE=notifier`. The running risk engine deployment needs no change (`SERVICE` defaults to `processor`).
 

@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, BellOff, BellRing, CircleCheck, CircleHelp, Eye, PhoneCall } from 'lucide-react'
+import { AlertTriangle, BellOff, BellRing, CircleCheck, CircleHelp, Eye, PhoneCall, Smartphone } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { Spinner } from '@/components/common'
 import { useLiveSocket } from '@/hooks/useLiveSocket'
 import { clock } from '@/lib/format'
+import { currentPushState, disablePush, enablePush, type PushState } from '@/lib/push'
 import { riderScreen, secondsToEscalation, type RiderScreen } from '@/lib/rider'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
@@ -172,6 +173,58 @@ function Body({
   )
 }
 
+const PUSH_TEXT: Record<PushState, string> = {
+  on: 'Alerts on this phone: on. Warnings appear even while you use navigation.',
+  off: 'Get warnings on top of your navigation app.',
+  denied: 'Notifications are blocked for this site. Allow them in the browser settings.',
+  unsupported: 'This browser cannot show background alerts. Use Chrome on Android.',
+  insecure: 'Background alerts need a secure (https) page. See the README for phone setup.',
+}
+
+/** Register this phone for Web Push so warnings show over other apps (e.g. navigation). */
+function PhoneAlerts({ vehicleId }: { vehicleId: string }) {
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void currentPushState().then(setState).catch(() => setState('unsupported'))
+  }, [])
+  if (state === null) return null
+  const toggle = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      setState(state === 'on' ? await disablePush() : await enablePush(vehicleId))
+    } catch {
+      setError('Could not turn on alerts. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const canToggle = state === 'on' || state === 'off'
+  return (
+    <div className={cn('flex items-center gap-2 border-b px-4 py-2 text-xs', state === 'on' ? 'bg-accent' : 'bg-muted/60')}>
+      <Smartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 flex-1 text-muted-foreground" aria-live="polite">
+        {error ?? PUSH_TEXT[state]}
+      </span>
+      {canToggle && (
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={busy}
+          className={cn(
+            'shrink-0 rounded-md px-2.5 py-1 font-semibold disabled:opacity-60',
+            state === 'on' ? 'border bg-background text-foreground' : 'bg-primary text-primary-foreground',
+          )}
+        >
+          {state === 'on' ? 'Turn off' : 'Enable alerts'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function RiderPage() {
   useLiveSocket({ toasts: false })
   const { vehicleId = '' } = useParams()
@@ -223,6 +276,7 @@ export function RiderPage() {
             {sound ? <BellRing className="size-4" /> : <BellOff className="size-4" />}
           </button>
         </header>
+        {!inbox.isError && <PhoneAlerts vehicleId={vehicleId} />}
         {inbox.isPending ? (
           <div className="flex flex-1 items-center justify-center">
             <Spinner />

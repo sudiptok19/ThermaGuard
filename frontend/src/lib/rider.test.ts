@@ -66,3 +66,12 @@ describe('rider app', () => {
     expect(s['EV-002'].alert.alert_id).toBe('RA-2')
   })
 })
+
+describe('web push key', () => {
+  it('decodes a base64url VAPID key to the 65-byte public point', async () => {
+    const { urlBase64ToUint8Array } = await import('./push')
+    const bytes = new Uint8Array(65).map((_, i) => (i === 0 ? 4 : i))
+    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    expect(Array.from(urlBase64ToUint8Array(b64))).toEqual(Array.from(bytes))
+  })
+})

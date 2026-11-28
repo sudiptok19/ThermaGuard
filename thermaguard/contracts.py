@@ -286,6 +286,7 @@ class RiderAlertView(Model):
     acknowledged_by: str | None = None
     unresponsive_at: UtcDatetime | None = None
     superseded_at: UtcDatetime | None = None
+    reminded_at: UtcDatetime | None = None  # Critical warning pushed again (not yet acknowledged)
     incident_id: str | None = None
 
 

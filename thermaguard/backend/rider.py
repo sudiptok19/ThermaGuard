@@ -28,6 +28,7 @@ ACK_TIMEOUT_S = int(os.environ.get("RIDER_ACK_TIMEOUT_S", "60"))
 class RiderUpdate:
     view: RiderAlertView
     incident_change: Change | None = None
+    push: str | None = None  # "new" or "reminder": also deliver to the rider's phone (Web Push)
 
 
 class RiderService:
@@ -99,7 +100,7 @@ class RiderService:
                 change = self.incidents.rider_event(
                     db, alert.vehicle_id, "rider_warned", now, note=f"Rider warned: {alert.title}"
                 )
-        out.append(RiderUpdate(view, change))
+        out.append(RiderUpdate(view, change, push="new"))
         return out
 
     def link_incident(self, db: Session, vehicle_id: str) -> list[RiderUpdate]:
@@ -146,6 +147,26 @@ class RiderService:
             )
         db.commit()
         return RiderUpdate(view, change)
+
+    def check_reminders(self, db: Session, after_s: int, now: datetime | None = None) -> list[RiderUpdate]:
+        """Push an unacknowledged Critical warning once more after `after_s` seconds."""
+        now = now or utcnow()
+        out: list[RiderUpdate] = []
+        for vid, view in list(self.current.items()):
+            if (
+                view.alert.requires_ack
+                and view.acknowledged_at is None
+                and view.reminded_at is None
+                and view.superseded_at is None
+                and (now - view.delivered_at).total_seconds() >= after_s
+            ):
+                view = view.model_copy(update={"reminded_at": now})
+                self.current[vid] = view
+                self._save(db, view)
+                out.append(RiderUpdate(view, push="reminder"))
+        if out:
+            db.commit()
+        return out
 
     def check_unresponsive(self, db: Session, now: datetime | None = None) -> list[RiderUpdate]:
         now = now or utcnow()

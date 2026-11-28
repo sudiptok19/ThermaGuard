@@ -146,6 +146,23 @@ class RiderAlertRow(Base):
     payload: Mapped[str] = mapped_column(Text)  # RiderAlertView JSON
 
 
+class PushSubscriptionRow(Base):
+    """A browser registered for Web Push rider warnings on one vehicle (SIMULATED rider app).
+    endpoint/p256dh/auth are what the push service needs to deliver to that browser; they are
+    never returned by the API or logged."""
+
+    __tablename__ = "push_subscriptions"
+    subscription_id: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 of endpoint
+    vehicle_id: Mapped[str] = mapped_column(String(64), index=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("orgs.org_id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 def database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if url:

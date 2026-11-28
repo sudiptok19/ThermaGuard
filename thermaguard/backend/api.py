@@ -26,6 +26,7 @@ from thermaguard.backend.auth import (
 )
 from thermaguard.backend.db import ApiKey, IncidentEventRow, IncidentRow, Org, SessionRow, User
 from thermaguard.backend.live import Live
+from thermaguard.backend.push import allowed_endpoint
 from thermaguard.contracts import (
     STATE_PRIORITY,
     HistoryPoint,
@@ -381,6 +382,94 @@ def rider_acknowledge(
         raise HTTPException(409, "This alert does not need (or already has) an acknowledgement.")
     lv.publish_rider([update])
     return update.view
+
+
+# ---------------------------------------------------------------- rider phone alerts (Web Push)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=20, max_length=200)
+    auth: str = Field(min_length=8, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
+    keys: PushKeys
+
+
+class PushSubscribeIn(BaseModel):
+    vehicle_id: str = Field(min_length=1, max_length=64)
+    subscription: PushSubscriptionIn
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
+
+
+def no_api_keys(p: Principal) -> None:
+    if p.kind == "api_key":
+        raise HTTPException(403, "API keys are read-only.")
+
+
+@router.get("/push/config")
+def push_config(
+    request: Request, p: Annotated[Principal, Depends(require_viewer)], vehicle_id: str | None = None
+) -> dict:
+    """The public VAPID key the browser needs to register (public by design)."""
+    lv = live(request)
+    out: dict[str, Any] = {"enabled": True, "public_key": lv.push.public_key()}
+    if vehicle_id is not None:
+        own_vehicle(lv, p, vehicle_id)
+        with request.app.state.sessionmaker() as db:
+            out["registered_phones"] = lv.push.count(db, vehicle_id)
+    return out
+
+
+@router.post("/push/subscriptions", status_code=201)
+def push_subscribe(
+    body: PushSubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> dict:
+    """Register this browser for the vehicle's rider warnings (SIMULATED rider app)."""
+    no_api_keys(p)
+    lv = live(request)
+    own_vehicle(lv, p, body.vehicle_id)
+    if not allowed_endpoint(body.subscription.endpoint):
+        raise HTTPException(422, "Not a recognised browser push service.")
+    sid = lv.push.subscribe(
+        db,
+        vehicle_id=body.vehicle_id,
+        org_id=p.org_id,
+        user_id=p.user_id,
+        endpoint=body.subscription.endpoint,
+        p256dh=body.subscription.keys.p256dh,
+        auth=body.subscription.keys.auth,
+    )
+    lv.push.send(
+        body.vehicle_id,
+        {
+            "title": f"ThermaGuard alerts are on for {body.vehicle_id}",
+            "body": "Battery warnings will appear here, even while you navigate in another app.",
+            "tag": f"welcome-{body.vehicle_id}",
+            "level": "info",
+            "vehicle_id": body.vehicle_id,
+            "url": f"/rider/{body.vehicle_id}",
+            "require_interaction": False,
+            "renotify": False,
+            "simulated": True,
+        },
+        "info",
+    )
+    return {"subscription_id": sid[:12], "vehicle_id": body.vehicle_id}
+
+
+@router.delete("/push/subscriptions", status_code=204)
+def push_unsubscribe(
+    body: PushUnsubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> Response:
+    no_api_keys(p)
+    if not live(request).push.unsubscribe(db, body.endpoint, p.user_id):
+        raise HTTPException(404, "Subscription not found.")
+    return Response(status_code=204)
 
 
 # ---------------------------------------------------------------- simulation (admin, SIMULATION ONLY)
