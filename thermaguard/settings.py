@@ -83,17 +83,19 @@ def load_settings(env_file: Path | None = ROOT / ".env") -> Settings:
         load_dotenv(env_file, override=False)
     prefix = os.environ.get("KAFKA_TOPIC_PREFIX") or ACL_PREFIX
     topics = Topics(prefix)
-    servers = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "").strip()
+    # KAFKA_BOOTSTRAP_SERVER_URL is the name Condense's own applications use (condense-io/
+    # condense-data-simulator); accept it so the same image runs inside Condense unchanged.
+    servers = (
+        os.environ.get("KAFKA_BOOTSTRAP_SERVERS") or os.environ.get("KAFKA_BOOTSTRAP_SERVER_URL") or ""
+    ).strip()
     mode = os.environ.get("STREAM_MODE", "condense" if servers else "local").strip().lower()
     if mode not in ("condense", "local"):
         raise ValueError("STREAM_MODE must be 'condense' or 'local'")
     kafka = None
     if mode == "condense":
-        missing = [
-            k
-            for k in ("KAFKA_BOOTSTRAP_SERVERS", "KAFKA_USERNAME", "KAFKA_PASSWORD")
-            if not os.environ.get(k)
-        ]
+        missing = [k for k in ("KAFKA_USERNAME", "KAFKA_PASSWORD") if not os.environ.get(k)] + (
+            [] if servers else ["KAFKA_BOOTSTRAP_SERVERS (or KAFKA_BOOTSTRAP_SERVER_URL)"]
+        )
         if missing:
             raise ValueError(f"STREAM_MODE=condense needs {', '.join(missing)} in .env")
         kafka = KafkaSettings(

@@ -105,3 +105,13 @@ async def test_memory_bus_delivers_once_per_group():
     await bus.publish("t", "EV-1", b"x")
     assert (await first_a).value == b"x"
     assert (await first_b).key == "EV-1"
+
+
+def test_condense_style_bootstrap_variable_is_accepted(monkeypatch):
+    monkeypatch.delenv("KAFKA_BOOTSTRAP_SERVERS", raising=False)
+    monkeypatch.delenv("STREAM_MODE", raising=False)
+    monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVER_URL", "broker.internal:9092")
+    monkeypatch.setenv("KAFKA_USERNAME", "u")
+    monkeypatch.setenv("KAFKA_PASSWORD", "p")
+    s = load_settings(env_file=None)
+    assert s.stream_mode == "condense" and s.kafka.bootstrap_servers == "broker.internal:9092"
