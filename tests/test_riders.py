@@ -10,7 +10,7 @@ from tests.test_rider import story
 from thermaguard.backend import auth
 from thermaguard.backend.messaging import TwilioSettings, critical_text, mask_phone, scrub
 
-PHONE = "+919812345678"
+PHONE = "+447700900123"  # Ofcom range reserved for fiction: reaches no one
 
 
 class Now:
@@ -32,7 +32,7 @@ def riders(app):  # noqa: F811
         json={
             "email": "rider@a.x",
             "display_name": "Kiran Das",
-            "phone": "+91 98123 45678",
+            "phone": "+44 7700 900123",
             "vehicle_ids": ["EV-002"],
         },
     )
@@ -158,11 +158,11 @@ def test_test_message_and_provider_errors_hide_the_number(riders):
     r = admin.post(f"/api/riders/{created['user_id']}/test-message")
     assert r.status_code == 202
     msg = admin.get("/api/messages").json()["messages"][0]
-    assert msg["status"] == "failed" and "63007" in msg["error"] and "98123" not in msg["error"]
+    assert msg["status"] == "failed" and "63007" in msg["error"] and "900123" not in msg["error"]
 
 
 def test_message_text_and_masking():
-    assert mask_phone(PHONE) == "+91 •••••• 5678" and mask_phone(None) == "no number"
+    assert mask_phone(PHONE) == "+44 •••••• 0123" and mask_phone(None) == "no number"
     assert auth.RANK["rider"] < auth.RANK["viewer"]
     alerts = [a for a in story(("cell_imbalance", 420)) if a.level == "critical"]
     from thermaguard.contracts import RiderAlertView
