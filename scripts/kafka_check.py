@@ -13,7 +13,7 @@ import sys
 import time
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
-from aiokafka.admin import AIOKafkaAdminClient
+from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 
 from thermaguard.settings import load_settings
 
@@ -26,7 +26,7 @@ def fail(msg: str) -> None:
     print(f"  ✘ {msg}")
 
 
-async def main(roundtrip: bool) -> int:
+async def main(roundtrip: bool, create: bool = False) -> int:
     try:
         s = load_settings()
     except ValueError as e:
@@ -43,6 +43,19 @@ async def main(roundtrip: bool) -> int:
         await admin.start()
         ok("connected and authenticated")
         visible = set(await admin.list_topics())
+        if create:
+            todo = [t for t in s.topics.all() if t not in visible]
+            if todo:
+                # 3 partitions (ordering is per vehicle key); replication = brokers, at most 3
+                brokers = len((await admin.describe_cluster())["brokers"])
+                rf = max(1, min(3, brokers))
+                resp = await admin.create_topics([NewTopic(t, 3, rf) for t in todo])
+                for name, code, *rest in resp.topic_errors:  # errors come back per topic, not raised
+                    if code == 0:
+                        ok(f"created {name} (3 partitions, replication {rf} of {brokers} brokers)")
+                    else:
+                        fail(f"could not create {name}: error {code} {rest[0] if rest else ''}".rstrip())
+                visible = set(await admin.list_topics())
     except Exception as e:  # noqa: BLE001 - report any connection/auth failure plainly
         fail(f"connect/login failed: {type(e).__name__}: {e}")
         return 1
@@ -90,4 +103,6 @@ async def main(roundtrip: bool) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--roundtrip", action="store_true")
-    sys.exit(asyncio.run(main(ap.parse_args().roundtrip)))
+    ap.add_argument("--create-topics", action="store_true", help="create missing vortex_ topics")
+    a = ap.parse_args()
+    sys.exit(asyncio.run(main(a.roundtrip, a.create_topics)))
