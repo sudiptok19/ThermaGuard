@@ -1,9 +1,9 @@
 // SIMULATED rider app: what the rider of one vehicle would see on their phone.
 // Advisory only: it tells the rider to get to safety. It never commands the vehicle or the BMS.
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, BellOff, BellRing, CircleCheck, CircleHelp, Eye, PhoneCall, Smartphone } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, BellOff, BellRing, CircleCheck, CircleHelp, Eye, PhoneCall, Smartphone } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { Spinner } from '@/components/common'
 import { useLiveSocket } from '@/hooks/useLiveSocket'
@@ -12,6 +12,7 @@ import { currentPushState, disablePush, enablePush, type PushState } from '@/lib
 import { riderScreen, secondsToEscalation, type RiderScreen } from '@/lib/rider'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/stores/auth'
 import { useLive } from '@/stores/live'
 import type { RiderAlertView } from '@/types/contracts'
 
@@ -239,14 +240,22 @@ function PhoneAlerts({ vehicleId }: { vehicleId: string }) {
 }
 
 export function RiderPage() {
-  useLiveSocket({ toasts: false })
+  const isRider = useAuth((s) => s.me?.role === 'rider')
+  // Staff get live updates over the fleet socket; riders (no fleet access) poll their own inbox.
+  useLiveSocket({ toasts: false, enabled: !isRider })
   const { vehicleId = '' } = useParams()
   const upsert = useLive((s) => s.upsertRider)
   const view = useLive((s) => s.rider[vehicleId] ?? null)
   const socket = useLive((s) => s.socket)
+  const connected = isRider ? true : socket === 'open'
   const [sound, setSound] = useState(false)
 
-  const inbox = useQuery({ queryKey: ['rider', vehicleId], queryFn: () => api.riderInbox(vehicleId), retry: false })
+  const inbox = useQuery({
+    queryKey: ['rider', vehicleId],
+    queryFn: () => api.riderInbox(vehicleId),
+    retry: false,
+    refetchInterval: isRider ? 3000 : false,
+  })
   useEffect(() => {
     if (inbox.data?.current) upsert(inbox.data.current)
   }, [inbox.data, upsert])
@@ -268,15 +277,20 @@ export function RiderPage() {
       </p>
       <div className="mx-auto flex min-h-[720px] max-w-[390px] flex-col overflow-hidden rounded-[2rem] border-8 border-foreground/90 bg-background shadow-xl">
         <header className="flex items-center gap-2 border-b px-4 py-3">
+          {isRider && (
+            <Link to="/my" className="rounded-md p-1 text-muted-foreground hover:bg-muted" aria-label="My vehicles">
+              <ArrowLeft className="size-4" />
+            </Link>
+          )}
           <span className="text-sm font-semibold">ThermaGuard Rider</span>
           <span className="text-xs text-muted-foreground">{vehicleId}</span>
           <span
             className={cn(
               'ml-auto size-2 rounded-full',
-              socket === 'open' ? 'bg-green-600' : 'bg-[var(--status-unknown-bg)]',
+              connected && !inbox.isError ? 'bg-green-600' : 'bg-[var(--status-unknown-bg)]',
             )}
-            title={socket === 'open' ? 'Connected' : 'Reconnecting…'}
-            aria-label={socket === 'open' ? 'Connected' : 'Reconnecting'}
+            title={connected ? 'Connected' : 'Reconnecting…'}
+            aria-label={connected ? 'Connected' : 'Reconnecting'}
           />
           <button
             type="button"

@@ -7,8 +7,13 @@ import type {
   HistoryPoint,
   Incident,
   IncidentDetail,
+  CreatedRider,
   Me,
+  MessagingStatus,
+  MyVehicle,
+  OutboundMessageOut,
   RiderAlertView,
+  RiderOut,
   RiderInbox,
   Role,
   SystemHealth,
@@ -81,6 +86,20 @@ export const api = {
   riderInbox: (vehicleId: string) => request<RiderInbox>(`/api/rider/${enc(vehicleId)}`),
   riderAck: (alertId: string) =>
     request<RiderAlertView>(`/api/rider/alerts/${enc(alertId)}/ack`, { method: 'POST' }),
+
+  // riders
+  myVehicles: () => request<MyVehicle[]>('/api/my/vehicles'),
+  riders: () => request<RiderOut[]>('/api/riders'),
+  createRider: (body: { email: string; display_name: string; phone: string | null; vehicle_ids: string[] }) =>
+    request<CreatedRider>('/api/riders', { json: body }),
+  updateRider: (
+    id: string,
+    body: { display_name?: string; phone?: string | null; vehicle_ids?: string[]; is_active?: boolean },
+  ) => request<RiderOut>(`/api/riders/${enc(id)}`, { method: 'PATCH', json: body }),
+  riderTestMessage: (id: string) =>
+    request<OutboundMessageOut>(`/api/riders/${enc(id)}/test-message`, { method: 'POST' }),
+  messages: (limit = 50) =>
+    request<{ status: MessagingStatus; messages: OutboundMessageOut[] }>(`/api/messages?limit=${limit}`),
 
   // rider phone alerts (Web Push)
   pushConfig: (vehicleId?: string) =>

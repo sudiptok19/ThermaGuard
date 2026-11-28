@@ -54,4 +54,5 @@ export const EVENT_LABEL: Record<IncidentEventKind, string> = {
   rider_warned: 'Rider warned',
   rider_acknowledged: 'Rider acknowledged',
   rider_unresponsive: 'Rider unresponsive',
+  rider_messaged: 'Rider messaged',
 }

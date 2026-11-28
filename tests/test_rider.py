@@ -143,7 +143,9 @@ def test_api_keys_cannot_acknowledge_for_the_rider(app):  # noqa: F811
     a = client(application, "admin@a.x")
     raw = a.post("/api/api-keys", json={"name": "ro"}).json()["api_key"]
     m = TestClient(application, headers={"authorization": f"Bearer {raw}"})
-    aid = m.get("/api/rider/EV-002").json()["current"]["alert"]["alert_id"]
+    r = m.get("/api/rider/EV-002")
+    assert r.status_code == 200, r.text
+    aid = r.json()["current"]["alert"]["alert_id"]
     assert m.post(f"/api/rider/alerts/{aid}/ack").status_code == 403
 
 

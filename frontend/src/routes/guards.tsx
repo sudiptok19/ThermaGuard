@@ -47,6 +47,13 @@ function BackendUnreachable() {
   )
 }
 
+/** Riders have their own pages; the staff dashboard sends them there. */
+export function RequireStaff({ children }: { children: ReactNode }) {
+  const me = useAuth((s) => s.me)
+  if (me?.role === 'rider') return <Navigate to="/my" replace />
+  return <>{children}</>
+}
+
 /** UI-level role gate. The backend enforces the same rule; this only avoids dead ends. */
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const me = useAuth((s) => s.me)

@@ -3,7 +3,8 @@
 - Passwords: Argon2id. Session cookie `tg_session` (HttpOnly, SameSite=Lax); only its SHA-256
   digest is stored. Each session has a CSRF token the client sends as `X-CSRF-Token` on writes.
 - API keys `tgk_…` (read-only scope) for machine clients; stored as SHA-256 digests.
-- Roles: admin > operator > viewer. Every principal belongs to exactly one organisation.
+- Roles: admin > operator > viewer > rider. Riders only reach their own assigned vehicles
+  (checked per request); every staff endpoint needs at least viewer. One organisation each.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ SESSION_IDLE = timedelta(hours=8)
 SESSION_MAX = timedelta(hours=24)
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=5)
-RANK = {"viewer": 0, "operator": 1, "admin": 2}
+RANK = {"rider": -1, "viewer": 0, "operator": 1, "admin": 2}
 
 _hasher = PasswordHasher()  # Argon2id with library defaults
 _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-password")
@@ -197,7 +198,7 @@ def _require(role: str, allow_pending: bool = False):  # noqa: ANN202
             raise HTTPException(403, "Change your temporary password first.")
         if not p.at_least(role):
             raise HTTPException(403, f"Requires the {role} role.")
-        if p.kind == "api_key" and role != "viewer":
+        if p.kind == "api_key" and role not in ("viewer", "rider"):  # writes check no_api_keys
             raise HTTPException(403, "API keys are read-only.")
         return p
 
@@ -207,7 +208,8 @@ def _require(role: str, allow_pending: bool = False):  # noqa: ANN202
 require_viewer = _require("viewer")
 require_operator = _require("operator")
 require_admin = _require("admin")
-require_signed_in = _require("viewer", allow_pending=True)
+require_signed_in = _require("rider", allow_pending=True)
+require_member = _require("rider")  # any role, including riders; check vehicle access per request
 
 
 def websocket_principal(ws: WebSocket) -> Principal | None:

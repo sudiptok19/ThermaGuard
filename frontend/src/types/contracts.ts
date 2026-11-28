@@ -128,6 +128,7 @@ export type IncidentEventKind =
   | 'rider_warned'
   | 'rider_acknowledged'
   | 'rider_unresponsive'
+  | 'rider_messaged'
 
 export type RiderStatus = 'warned' | 'acknowledged' | 'unresponsive'
 export type RiderAlertLevel = 'critical' | 'advisory' | 'monitoring_unavailable' | 'cleared'
@@ -287,6 +288,51 @@ export interface VehicleDetail {
   open_incident: Incident | null
 }
 
+// ---- riders ----
+
+export interface MyVehicle {
+  summary: VehicleSummary
+  decision: RiskDecision | null
+  rider_alert: RiderAlertView | null
+}
+
+export interface RiderOut {
+  user_id: string
+  email: string
+  display_name: string
+  role: 'rider'
+  is_active: boolean
+  must_change_password: boolean
+  created_at: UtcString
+  last_login_at: UtcString | null
+  phone: string | null
+  phone_masked: string
+  vehicle_ids: string[]
+}
+
+export interface CreatedRider extends RiderOut {
+  initial_password: string
+}
+
+export interface OutboundMessageOut {
+  message_id: string
+  vehicle_id: string | null
+  rider_user_id: string
+  channel: 'whatsapp' | 'simulated'
+  to_masked: string
+  body: string
+  status: 'queued' | 'sent' | 'failed' | 'simulated'
+  error: string | null
+  created_at: UtcString
+}
+
+export interface MessagingStatus {
+  channel: 'whatsapp' | 'simulated'
+  provider: string | null
+  sandbox: boolean
+  sends: string
+}
+
 export interface IncidentDetail {
   incident: Incident
   events: IncidentEvent[]
@@ -302,7 +348,7 @@ export const STATE_PRIORITY: Record<RiskState, number> = {
 
 // ---- Auth / administration (backend/api/auth.py, admin.py) ----
 
-export type Role = 'admin' | 'operator' | 'viewer'
+export type Role = 'admin' | 'operator' | 'viewer' | 'rider'
 
 export interface Me {
   user_id: string

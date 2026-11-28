@@ -1,6 +1,6 @@
 import { Navigate, createBrowserRouter } from 'react-router'
 import { AppLayout } from './layouts/AppLayout'
-import { RequireAuth, RequireCapability, RequireRole } from './routes/guards'
+import { RequireAuth, RequireCapability, RequireRole, RequireStaff } from './routes/guards'
 import { LoginPage } from './pages/LoginPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { FleetPage } from './pages/FleetPage'
@@ -32,9 +32,25 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Rider home: only the rider's own assigned vehicles.
+    path: '/my',
+    lazy: async () => {
+      const { MyVehiclesPage } = await import('./pages/MyVehiclesPage')
+      return {
+        Component: () => (
+          <RequireAuth>
+            <MyVehiclesPage />
+          </RequireAuth>
+        ),
+      }
+    },
+  },
+  {
     element: (
       <RequireAuth>
-        <AppLayout />
+        <RequireStaff>
+          <AppLayout />
+        </RequireStaff>
       </RequireAuth>
     ),
     children: [
@@ -53,6 +69,19 @@ export const router = createBrowserRouter([
               <RequireCapability feature="incidents" label="Incident history">
                 <IncidentsPage />
               </RequireCapability>
+            ),
+          }
+        },
+      },
+      {
+        path: 'riders',
+        lazy: async () => {
+          const { RidersPage } = await import('./pages/RidersPage')
+          return {
+            Component: () => (
+              <RequireRole role="operator">
+                <RidersPage />
+              </RequireRole>
             ),
           }
         },

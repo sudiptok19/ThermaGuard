@@ -146,6 +146,45 @@ class RiderAlertRow(Base):
     payload: Mapped[str] = mapped_column(Text)  # RiderAlertView JSON
 
 
+class RiderProfile(Base):
+    """Rider details for a user with role "rider". The phone number is personal data: shown
+    only to the organisation's admins/operators, masked everywhere else, never logged."""
+
+    __tablename__ = "rider_profiles"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("orgs.org_id"), index=True)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)  # E.164, e.g. +9198…
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class VehicleAssignment(Base):
+    """Which rider rides which vehicle (one rider per vehicle; a rider may have several)."""
+
+    __tablename__ = "vehicle_assignments"
+    vehicle_id: Mapped[str] = mapped_column(ForeignKey("vehicles.vehicle_id"), primary_key=True)
+    rider_user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), index=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("orgs.org_id"), index=True)
+    assigned_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class OutboundMessage(Base):
+    """Outbox: every WhatsApp/SMS-style message to a rider (sent, failed or simulated)."""
+
+    __tablename__ = "outbound_messages"
+    message_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("orgs.org_id"), index=True)
+    vehicle_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rider_user_id: Mapped[str] = mapped_column(String(40))
+    alert_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    channel: Mapped[str] = mapped_column(String(16))  # whatsapp | simulated
+    to_masked: Mapped[str] = mapped_column(String(24))
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))  # queued | sent | failed | simulated
+    provider_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+
+
 class PushSubscriptionRow(Base):
     """A browser registered for Web Push rider warnings on one vehicle (SIMULATED rider app).
     endpoint/p256dh/auth are what the push service needs to deliver to that browser; they are

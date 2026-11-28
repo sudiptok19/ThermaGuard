@@ -20,12 +20,24 @@ from thermaguard.backend.auth import (
     Principal,
     get_db,
     require_admin,
+    require_member,
     require_operator,
     require_signed_in,
     require_viewer,
 )
-from thermaguard.backend.db import ApiKey, IncidentEventRow, IncidentRow, Org, SessionRow, User
+from thermaguard.backend.db import (
+    ApiKey,
+    IncidentEventRow,
+    IncidentRow,
+    Org,
+    RiderProfile,
+    SessionRow,
+    User,
+    Vehicle,
+    VehicleAssignment,
+)
 from thermaguard.backend.live import Live
+from thermaguard.backend.messaging import E164, mask_phone
 from thermaguard.backend.push import allowed_endpoint
 from thermaguard.contracts import (
     STATE_PRIORITY,
@@ -34,9 +46,10 @@ from thermaguard.contracts import (
     IncidentDetail,
     IncidentEvent,
     Localization,
+    MyVehicle,
     RiderAlertView,
     RiderInbox,
-    Role,
+    StaffRole,
     SystemHealth,
     VehicleDetail,
     VehicleSummary,
@@ -167,6 +180,17 @@ def change_password(
 def own_vehicle(lv: Live, p: Principal, vehicle_id: str) -> None:
     if lv.org_of.get(vehicle_id) != p.org_id:
         raise HTTPException(404, "Vehicle not found.")
+
+
+def can_access_vehicle(lv: Live, db: Session, p: Principal, vehicle_id: str) -> None:
+    """Staff (viewer and up) see their organisation's vehicles; a rider only the vehicles assigned
+    to them. Anything else answers 404, so a rider cannot even learn which vehicles exist."""
+    if lv.org_of.get(vehicle_id) != p.org_id:
+        raise HTTPException(404, "Vehicle not found.")
+    if p.role == "rider":
+        a = db.get(VehicleAssignment, vehicle_id)
+        if a is None or a.rider_user_id != p.user_id:
+            raise HTTPException(404, "Vehicle not found.")
 
 
 def summary(lv: Live, vid: str) -> VehicleSummary:
@@ -353,10 +377,10 @@ def acknowledge(
 
 @router.get("/rider/{vehicle_id}")
 def rider_inbox(
-    vehicle_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+    vehicle_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_member)]
 ) -> RiderInbox:
     lv = live(request)
-    own_vehicle(lv, p, vehicle_id)
+    can_access_vehicle(lv, db, p, vehicle_id)
     return RiderInbox(
         vehicle_id=vehicle_id,
         current=lv.rider.current.get(vehicle_id),
@@ -367,7 +391,7 @@ def rider_inbox(
 
 @router.post("/rider/alerts/{alert_id}/ack")
 def rider_acknowledge(
-    alert_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+    alert_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_member)]
 ) -> RiderAlertView:
     """The rider confirms they have stopped and moved away. Any signed-in member of the
     vehicle's organisation can act as the rider in this SIMULATED app; API keys cannot."""
@@ -375,8 +399,12 @@ def rider_acknowledge(
         raise HTTPException(403, "API keys are read-only.")
     lv = live(request)
     view = lv.rider.get(db, alert_id)
-    if view is None or lv.org_of.get(view.alert.vehicle_id) != p.org_id:
+    if view is None:
         raise HTTPException(404, "Rider alert not found.")
+    try:
+        can_access_vehicle(lv, db, p, view.alert.vehicle_id)
+    except HTTPException:
+        raise HTTPException(404, "Rider alert not found.") from None
     update = lv.rider.acknowledge(db, alert_id, p)
     if update is None:
         raise HTTPException(409, "This alert does not need (or already has) an acknowledgement.")
@@ -413,26 +441,25 @@ def no_api_keys(p: Principal) -> None:
 
 @router.get("/push/config")
 def push_config(
-    request: Request, p: Annotated[Principal, Depends(require_viewer)], vehicle_id: str | None = None
+    request: Request, db: DB, p: Annotated[Principal, Depends(require_member)], vehicle_id: str | None = None
 ) -> dict:
     """The public VAPID key the browser needs to register (public by design)."""
     lv = live(request)
     out: dict[str, Any] = {"enabled": True, "public_key": lv.push.public_key()}
     if vehicle_id is not None:
-        own_vehicle(lv, p, vehicle_id)
-        with request.app.state.sessionmaker() as db:
-            out["registered_phones"] = lv.push.count(db, vehicle_id)
+        can_access_vehicle(lv, db, p, vehicle_id)
+        out["registered_phones"] = lv.push.count(db, vehicle_id)
     return out
 
 
 @router.post("/push/subscriptions", status_code=201)
 def push_subscribe(
-    body: PushSubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+    body: PushSubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_member)]
 ) -> dict:
     """Register this browser for the vehicle's rider warnings (SIMULATED rider app)."""
     no_api_keys(p)
     lv = live(request)
-    own_vehicle(lv, p, body.vehicle_id)
+    can_access_vehicle(lv, db, p, body.vehicle_id)
     if not allowed_endpoint(body.subscription.endpoint):
         raise HTTPException(422, "Not a recognised browser push service.")
     sid = lv.push.subscribe(
@@ -464,12 +491,207 @@ def push_subscribe(
 
 @router.delete("/push/subscriptions", status_code=204)
 def push_unsubscribe(
-    body: PushUnsubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+    body: PushUnsubscribeIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_member)]
 ) -> Response:
     no_api_keys(p)
     if not live(request).push.unsubscribe(db, body.endpoint, p.user_id):
         raise HTTPException(404, "Subscription not found.")
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- riders: own vehicles
+
+
+@router.get("/my/vehicles")
+def my_vehicles(
+    request: Request, db: DB, p: Annotated[Principal, Depends(require_member)]
+) -> list[MyVehicle]:
+    """A rider's assigned vehicles (for staff: all of the organisation's vehicles)."""
+    lv = live(request)
+    if p.role == "rider":
+        q = select(VehicleAssignment.vehicle_id).where(VehicleAssignment.rider_user_id == p.user_id)
+        vids = sorted(v for v in db.scalars(q).all() if lv.org_of.get(v) == p.org_id)
+    else:
+        vids = lv.vehicles_of(p.org_id)
+    return [
+        MyVehicle(summary=summary(lv, v), decision=lv.decisions.get(v), rider_alert=lv.rider.current.get(v))
+        for v in vids
+    ]
+
+
+# ---------------------------------------------------------------- riders: management (staff)
+
+
+class RiderIn(BaseModel):
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=120)
+    phone: str | None = Field(default=None, max_length=20)
+    vehicle_ids: list[str] = Field(default_factory=list, max_length=20)
+
+
+class RiderPatch(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    phone: str | None = Field(default=None, max_length=20)
+    vehicle_ids: list[str] | None = Field(default=None, max_length=20)
+    is_active: bool | None = None
+
+
+def clean_phone(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    phone = "".join(ch for ch in raw.strip() if ch.isdigit() or ch == "+")
+    if not phone:
+        return None
+    if not E164.match(phone):
+        raise HTTPException(422, "Use the international format, e.g. +91 followed by the 10-digit number.")
+    return phone
+
+
+def assign(db: Session, lv: Live, p: Principal, rider: User, vehicle_ids: list[str]) -> None:
+    for vid in vehicle_ids:
+        if lv.org_of.get(vid) != p.org_id or db.get(Vehicle, vid) is None:
+            raise HTTPException(404, f"Vehicle {vid} not found.")
+    keep = set(vehicle_ids)
+    for a in db.scalars(select(VehicleAssignment).where(VehicleAssignment.rider_user_id == rider.user_id)):
+        if a.vehicle_id not in keep:
+            db.delete(a)
+    now = utcnow()
+    for vid in keep:
+        a = db.get(VehicleAssignment, vid)
+        if a is None:
+            db.add(
+                VehicleAssignment(
+                    vehicle_id=vid, rider_user_id=rider.user_id, org_id=p.org_id, assigned_at=now
+                )
+            )
+        else:  # one rider per vehicle: reassigning moves it
+            a.rider_user_id, a.assigned_at = rider.user_id, now
+
+
+def rider_out(db: Session, u: User) -> dict:
+    prof = db.get(RiderProfile, u.user_id)
+    q = select(VehicleAssignment.vehicle_id).where(VehicleAssignment.rider_user_id == u.user_id)
+    phone = prof.phone if prof else None
+    return user_out(u) | {
+        "phone": phone,  # staff-only endpoint
+        "phone_masked": mask_phone(phone),
+        "vehicle_ids": sorted(db.scalars(q).all()),
+    }
+
+
+def own_rider(db: Session, p: Principal, user_id: str) -> User:
+    u = db.get(User, user_id)
+    if u is None or u.org_id != p.org_id or u.role != "rider":
+        raise HTTPException(404, "Rider not found.")
+    return u
+
+
+@router.get("/riders")
+def riders(db: DB, p: Annotated[Principal, Depends(require_operator)]) -> list[dict]:
+    q = select(User).where(User.org_id == p.org_id, User.role == "rider").order_by(User.display_name)
+    return [rider_out(db, u) for u in db.scalars(q).all()]
+
+
+@router.post("/riders", status_code=201)
+def create_rider(
+    body: RiderIn, request: Request, db: DB, p: Annotated[Principal, Depends(require_admin)]
+) -> dict:
+    email = str(body.email).strip().lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "A user with this e-mail already exists.")
+    phone = clean_phone(body.phone)
+    pw = auth.generate_password()
+    now = utcnow()
+    u = User(
+        user_id=auth.new_id("USR"),
+        org_id=p.org_id,
+        email=email,
+        display_name=body.display_name.strip(),
+        role="rider",
+        password_hash=auth.hash_password(pw),
+        must_change_password=True,
+        created_at=now,
+    )
+    db.add(u)
+    db.flush()
+    db.add(RiderProfile(user_id=u.user_id, org_id=p.org_id, phone=phone, created_at=now))
+    assign(db, live(request), p, u, body.vehicle_ids)
+    db.commit()
+    return rider_out(db, u) | {"initial_password": pw}  # shown once, never stored in plaintext
+
+
+@router.patch("/riders/{user_id}")
+def update_rider(
+    user_id: str, body: RiderPatch, request: Request, db: DB, p: Annotated[Principal, Depends(require_admin)]
+) -> dict:
+    u = own_rider(db, p, user_id)
+    if body.display_name is not None:
+        u.display_name = body.display_name.strip()
+    if "phone" in body.model_fields_set:
+        prof = db.get(RiderProfile, u.user_id)
+        if prof is None:
+            prof = RiderProfile(user_id=u.user_id, org_id=p.org_id, created_at=utcnow())
+            db.add(prof)
+        prof.phone = clean_phone(body.phone)
+    if body.vehicle_ids is not None:
+        assign(db, live(request), p, u, body.vehicle_ids)
+    if body.is_active is not None:
+        u.is_active = body.is_active
+        if not body.is_active:
+            for sess in db.scalars(select(SessionRow).where(SessionRow.user_id == u.user_id)):
+                db.delete(sess)
+    db.commit()
+    return rider_out(db, u)
+
+
+@router.post("/riders/{user_id}/test-message", status_code=202)
+def rider_test_message(
+    user_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_admin)]
+) -> dict:
+    """Send a short test WhatsApp so the rider's number can be checked before a demo."""
+    u = own_rider(db, p, user_id)
+    prof = db.get(RiderProfile, u.user_id)
+    msg = live(request).messaging.queue(
+        db,
+        org_id=p.org_id,
+        rider=u,
+        phone=prof.phone if prof else None,
+        body=(
+            f"Hi {u.display_name.split(' ')[0]}, this is a ThermaGuard test. "
+            "Battery alerts for your vehicle will arrive here."
+        ),
+        vehicle_id=None,
+        alert_id=None,
+    )
+    return message_out(msg)
+
+
+def message_out(m) -> dict:  # noqa: ANN001
+    return {
+        "message_id": m.message_id,
+        "vehicle_id": m.vehicle_id,
+        "rider_user_id": m.rider_user_id,
+        "channel": m.channel,
+        "to_masked": m.to_masked,
+        "body": m.body,
+        "status": m.status,
+        "error": m.error,
+        "created_at": m.created_at,
+    }
+
+
+@router.get("/messages")
+def messages(
+    request: Request,
+    db: DB,
+    p: Annotated[Principal, Depends(require_operator)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> dict:
+    lv = live(request)
+    return {
+        "status": lv.messaging.status(),
+        "messages": [message_out(m) for m in lv.messaging.recent(db, p.org_id, limit)],
+    }
 
 
 # ---------------------------------------------------------------- simulation (admin, SIMULATION ONLY)
@@ -550,14 +772,14 @@ def own_user(db: Session, p: Principal, user_id: str) -> User:
 
 @router.get("/users")
 def users(db: DB, p: Annotated[Principal, Depends(require_admin)]) -> list[dict]:
-    rows = db.scalars(select(User).where(User.org_id == p.org_id).order_by(User.created_at)).all()
-    return [user_out(u) for u in rows]
+    q = select(User).where(User.org_id == p.org_id, User.role != "rider").order_by(User.created_at)
+    return [user_out(u) for u in db.scalars(q).all()]
 
 
 class UserIn(BaseModel):
     email: EmailStr
     display_name: str = Field(min_length=1, max_length=120)
-    role: Role
+    role: StaffRole  # riders are created on the Riders page (they need a profile)
 
 
 @router.post("/users", status_code=201)
@@ -582,7 +804,7 @@ def create_user(body: UserIn, db: DB, p: Annotated[Principal, Depends(require_ad
 
 
 class UserPatch(BaseModel):
-    role: Role | None = None
+    role: StaffRole | None = None
     is_active: bool | None = None
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
 
@@ -592,6 +814,8 @@ def update_user(
     user_id: str, body: UserPatch, db: DB, p: Annotated[Principal, Depends(require_admin)]
 ) -> dict:
     u = own_user(db, p, user_id)
+    if u.role == "rider" and body.role is not None:
+        raise HTTPException(409, "Riders are managed on the Riders page.")
     if u.user_id == p.user_id and (body.role not in (None, "admin") or body.is_active is False):
         raise HTTPException(409, "You can't remove your own admin access.")
     if body.role is not None:

@@ -20,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 
 from thermaguard.backend.db import DecisionRow, Vehicle
 from thermaguard.backend.incidents import Change, IncidentService
+from thermaguard.backend.messaging import MessagingService
 from thermaguard.backend.push import REMINDER_AFTER_S, PushService
 from thermaguard.backend.rider import RiderService, RiderUpdate
 from thermaguard.bus import Bus
@@ -30,6 +31,7 @@ from thermaguard.contracts import (
     IncidentMsg,
     RiderAlert,
     RiderAlertMsg,
+    RiderAlertView,
     RiskDecision,
     SystemHealth,
     VehicleStateMsg,
@@ -112,6 +114,7 @@ class Live:
     def __init__(self, sm: sessionmaker, topics: Topics, push: PushService | None = None) -> None:
         self.sm, self.topics = sm, topics
         self.push = push or PushService(sm)
+        self.messaging = MessagingService(sm)
         self.hub = Hub()
         self.incidents = IncidentService()
         self.rider = RiderService(self.incidents)
@@ -202,6 +205,25 @@ class Live:
                 self.push.alert(u.view, reminder=u.push == "reminder")
             if u.incident_change is not None:
                 self.publish_change(org, u.incident_change)
+            if u.push is not None and u.view.alert.level == "critical":
+                self.message_rider(org, u.view, reminder=u.push == "reminder")
+
+    def message_rider(self, org: str, view: RiderAlertView, reminder: bool) -> None:
+        """WhatsApp the assigned rider (Critical only) and note it on the incident timeline."""
+        msg = self.messaging.critical_alert(view, org, reminder)
+        if msg is None:
+            return
+        how = "WhatsApp" if msg.status == "queued" else "Message (simulated, not sent)"
+        note = f"{how}{' reminder' if reminder else ''} to the assigned rider ({msg.to_masked})."
+        if msg.error:
+            note += f" {msg.error}"
+        with self.sm() as db:
+            change = self.incidents.rider_event(
+                db, view.alert.vehicle_id, "rider_messaged", utcnow(), note=note
+            )
+            db.commit()
+        if change is not None:
+            self.publish_change(org, change)
 
     def check_rider_timeouts(self) -> None:
         with self.sm() as db:

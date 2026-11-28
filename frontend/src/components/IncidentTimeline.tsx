@@ -14,6 +14,7 @@ const DOT: Record<string, string> = {
   rider_warned: 'border-[var(--status-watch-bg)]',
   rider_acknowledged: 'border-primary',
   rider_unresponsive: 'border-[var(--status-critical-bg)]',
+  rider_messaged: 'border-[var(--status-watch-bg)]',
 }
 
 /** Append-only audit trail of one incident. */

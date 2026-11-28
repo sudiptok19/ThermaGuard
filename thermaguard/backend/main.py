@@ -22,7 +22,7 @@ from thermaguard.backend.api import router
 from thermaguard.backend.auth import websocket_principal
 from thermaguard.backend.db import make_engine, make_sessionmaker
 from thermaguard.backend.live import Live
-from thermaguard.backend.seed import seed_if_empty
+from thermaguard.backend.seed import seed_demo_riders, seed_if_empty
 from thermaguard.bus import Bus, MemoryBus, make_bus
 from thermaguard.notifier.service import NotifierService
 from thermaguard.processor.service import Processor, load_thresholds
@@ -73,8 +73,11 @@ def create_app(
         eng = make_engine(database_url)
         sm = make_sessionmaker(eng)
         with sm() as db:
-            if os.environ.get("SEED_DEMO", "1") != "0" and seed_if_empty(db):
-                log.info("seeded demo organisations; credentials in data/demo_credentials.md")
+            if os.environ.get("SEED_DEMO", "1") != "0":
+                if seed_if_empty(db):
+                    log.info("seeded demo organisations; credentials in data/demo_credentials.md")
+                if seed_demo_riders(db):
+                    log.info("added demo riders; credentials appended to data/demo_credentials.md")
         live = Live(sm, settings.topics)
         live.load()
         app.state.sessionmaker, app.state.live = sm, live
@@ -122,6 +125,9 @@ def create_app(
         await ws.accept()
         if p is None:
             await ws.close(code=4401)  # dashboard signs out on this code
+            return
+        if p.role == "rider":
+            await ws.close(code=4403)  # the fleet feed is staff-only; riders poll their own vehicles
             return
         await ws.app.state.live.serve(ws, p.org_id)
 

@@ -67,10 +67,12 @@ IncidentEventKind = Literal[
     "rider_warned",
     "rider_acknowledged",
     "rider_unresponsive",
+    "rider_messaged",
 ]
 RiderAlertLevel = Literal["critical", "advisory", "monitoring_unavailable", "cleared"]
 RiderStatus = Literal["warned", "acknowledged", "unresponsive"]
-Role = Literal["admin", "operator", "viewer"]
+Role = Literal["admin", "operator", "viewer", "rider"]
+StaffRole = Literal["admin", "operator", "viewer"]
 
 # Lower number = more urgent; used for fleet sorting.
 STATE_PRIORITY: dict[str, int] = {"CRITICAL": 0, "WATCH": 1, "SENSOR_FAULT": 2, "RECOVERING": 3, "NORMAL": 4}
@@ -383,6 +385,14 @@ class RiderInbox(Model):
     current: RiderAlertView | None
     recent: list[RiderAlertView]
     ack_timeout_s: int
+
+
+class MyVehicle(Model):
+    """A vehicle as its assigned rider sees it."""
+
+    summary: VehicleSummary
+    decision: RiskDecision | None
+    rider_alert: RiderAlertView | None
 
 
 class IncidentDetail(Model):

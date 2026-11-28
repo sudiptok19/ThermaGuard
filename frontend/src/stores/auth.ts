@@ -18,7 +18,7 @@ interface AuthState {
   sessionEnded: () => void
 }
 
-const RANK: Record<Role, number> = { viewer: 0, operator: 1, admin: 2 }
+const RANK: Record<Role, number> = { rider: -1, viewer: 0, operator: 1, admin: 2 }
 
 /** Used when the backend has no authentication: one clearly labelled local identity. */
 export const LOCAL_OPERATOR: Me = {

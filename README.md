@@ -39,6 +39,14 @@ The rider notifier is used from Condense when it is connected (`kafka_check --no
 3. Open the phone address, sign in, tap **Enable alerts**, and allow. A "ThermaGuard alerts are on" notification confirms it.
 4. Open a navigation app, then trigger EV-002 from the laptop (`demo_story` or the simulation bar). The Critical warning pops up over the navigation app. If it only appears in the notification shade, long-press it → settings → turn on **Pop on screen**.
 
+**Riders and WhatsApp alerts:** staff open **Riders** in the sidebar to see who rides which vehicle. Admins add riders, set their WhatsApp number and assign vehicles. A rider signs in with their own account and sees only their vehicles (`/my`). Demo riders (`rider.ev001/2/3@vortex.example`, logins in `data/demo_credentials.md`) have no phone number. When an assigned vehicle turns **Critical**, the rider gets a WhatsApp message, plus one reminder after 30 s if not acknowledged. Every message is in the Riders page outbox and on the incident timeline. To send for real (Twilio WhatsApp sandbox, free):
+1. Create a Twilio account (free trial) at twilio.com and verify your phone.
+2. In the Twilio Console: **Messaging → Try it out → Send a WhatsApp message**. Note the sandbox number (+1 415 523 8886) and your **join code**. From your phone's WhatsApp, send `join <code>` to that number.
+3. Put **Account SID** and **Auth Token** (Console home) into `.env` as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. Never paste them anywhere else.
+4. Restart `./scripts/run.sh condense`. The Riders page then says "WhatsApp alerts are on".
+5. On **Riders**, edit the rider for EV-002, enter your WhatsApp number (+91…), save, and click **Test**. Then trigger EV-002.
+The sandbox only allows free-form messages within 24 h of your last message to it; if nothing arrives, send the join code again.
+
 **Deploying the rider notifier in Condense:** create the topic `vortex_rider_alerts` in the sandbox UI, publish a new version of the Transform from `main`, and deploy it a second time with the same `KAFKA_*` variables plus `SERVICE=notifier`. The running risk engine deployment needs no change (`SERVICE` defaults to `processor`).
 
 ### Recording the demo

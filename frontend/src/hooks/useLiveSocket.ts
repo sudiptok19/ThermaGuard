@@ -8,8 +8,9 @@ import type { WsMessage } from '@/types/contracts'
 
 const WS_UNAUTHORIZED = 4401
 
-export function useLiveSocket({ toasts = true }: { toasts?: boolean } = {}) {
-  const authenticated = useAuth((s) => s.status === 'authenticated' && !s.me?.must_change_password)
+export function useLiveSocket({ toasts = true, enabled = true }: { toasts?: boolean; enabled?: boolean } = {}) {
+  const authenticated =
+    useAuth((s) => s.status === 'authenticated' && !s.me?.must_change_password) && enabled
 
   useEffect(() => {
     if (!authenticated) return

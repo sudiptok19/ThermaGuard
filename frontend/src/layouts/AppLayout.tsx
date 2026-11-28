@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  Bike,
   ChevronDown,
   KeyRound,
   LayoutDashboard,
@@ -107,6 +108,7 @@ export function AppLayout() {
       {caps.incidents && (
         <NavItem to="/incidents" icon={Siren} label="Incidents" count={openIncidents} />
       )}
+      {hasRole(me, 'operator') && caps.auth && <NavItem to="/riders" icon={Bike} label="Riders" />}
       {showAdmin && (
         <>
           <div className="mt-4 mb-1 hidden px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:block">
