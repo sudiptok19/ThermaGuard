@@ -67,6 +67,7 @@ class VehicleState:
     clear_since: float | None = None
     recovering_since: float | None = None
     stale: bool = False
+    warming: bool = False  # restored after a restart: keep the last state until re-evaluated
 
 
 @dataclass
@@ -81,6 +82,19 @@ class RiskEngine:
         self.vehicles: dict[str, VehicleState] = {}
 
     # ------------------------------------------------------------------ public
+
+    def restore(self, d: RiskDecision) -> None:
+        """Seed a vehicle's state from its last published decision (after a restart).
+
+        Only alert/recovery states are carried over; the window is rebuilt from new packets, and
+        until it is, the restored state is kept (a restart never lowers an alert)."""
+        if d.vehicle_id in self.vehicles or d.risk_state not in ("WATCH", "CRITICAL", "RECOVERING"):
+            return
+        vs = VehicleState(Window(self.th.window_s), state=d.risk_state, warming=True)
+        vs.last_decision = d
+        if d.risk_state == "RECOVERING":
+            vs.recovering_since = None
+        self.vehicles[d.vehicle_id] = vs
 
     def process(self, p: TelemetryPacket, arrival: datetime) -> Outcome:
         vs = self.vehicles.get(p.vehicle_id)
@@ -279,7 +293,11 @@ class RiskEngine:
         cl = since("clear_since", score <= th.clear)
 
         if not valid:
+            if vs.warming:
+                return cur  # restored after a restart: never downgrade while re-collecting data
             return "CRITICAL" if cur == "CRITICAL" else "SENSOR_FAULT"
+        if vs.warming:
+            vs.warming = False  # enough data again: continue hysteresis from the restored state
         if cur == "SENSOR_FAULT":  # visibility restored: classify from evidence
             return "CRITICAL" if score >= th.critical else "WATCH" if score >= th.watch else "NORMAL"
         if cs is not None and t - cs >= th.enter_persist_s:
@@ -314,8 +332,10 @@ class RiskEngine:
                 if f.valid_points < self.th.min_valid_points
                 else "temperature sensors not reporting"
             )
-            if prev == "CRITICAL" and vs.last_decision is not None:
-                score = vs.last_decision.risk_score  # keep the last known Critical score
+            if vs.warming:
+                reason = f"processor restarted: re-evaluating ({reason}); last known state kept"
+            if vs.state in ("CRITICAL", "WATCH") and vs.last_decision is not None:
+                score = vs.last_decision.risk_score  # keep the last known alert score
         return self._build(vs, p, f, ev, score, prev, p.timestamp, reason)
 
     # ------------------------------------------------------------------ output

@@ -209,3 +209,33 @@ def test_critical_does_not_flap_while_the_fault_persists():
     ds = Drive().run("cell_imbalance", 900)
     seq = states(ds)
     assert seq == ["SENSOR_FAULT", "NORMAL", "WATCH", "CRITICAL"]
+
+
+def test_restart_never_downgrades_a_restored_critical():
+    drv = Drive()
+    ds = drv.run("cell_imbalance", 420)
+    assert ds[-1].risk_state == "CRITICAL"
+    fresh = RiskEngine(TH)  # a restarted processor
+    fresh.restore(ds[-1])
+    drv.engine = fresh
+    after = drv.run("cell_imbalance", 300, keep=True)
+    assert {d.risk_state for d in after} == {"CRITICAL"}
+    assert "processor restarted" in after[0].explanation
+    assert after[0].risk_score == ds[-1].risk_score
+
+
+def test_restored_critical_still_recovers_through_hysteresis():
+    drv = Drive()
+    last = drv.run("cell_imbalance", 420)[-1]
+    drv.engine = RiskEngine(TH)
+    drv.engine.restore(last)
+    seq = states(drv.run("recovery", 900))
+    assert seq[0] == "CRITICAL" and "RECOVERING" in seq and seq[-1] == "NORMAL"
+
+
+def test_restore_ignores_normal_and_known_vehicles():
+    drv = Drive()
+    normal = drv.run("healthy_ride", 40)[-1]
+    eng = RiskEngine(TH)
+    eng.restore(normal)
+    assert normal.vehicle_id not in eng.vehicles  # normal start-up path unchanged

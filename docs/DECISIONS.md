@@ -63,3 +63,10 @@ Guards: `tests/test_repo_hygiene.py` fails if `.env.example` has a username/pass
 ### D-14 · Topics are created in the Condense sandbox UI
 Our Kafka identity has READ/WRITE/DESCRIBE on `vortex_` topics and ALL on `vortex_` groups, but no CREATE. So topics are created in the sandbox UI, and `kafka_check --create-topics` reports the refusal honestly. A write to a missing topic surfaces as `TOPIC_AUTHORIZATION_FAILED`, because Kafka attempts auto-creation. The UI created them with 2 partitions, replication 1 and 30 min retention, which is fine for a live stream: ordering is per vehicle key and history lives in the backend.
 
+
+### D-15 · The risk processor ships as a container (for a Condense Application)
+The `Dockerfile` builds only the processor: Python 3.12 slim, hash-pinned dependencies (`requirements.txt` exported from `uv.lock`), and a non-root user. It exposes 8080 with a small `/healthz` JSON status. Kafka settings come only from the platform's environment variables. `.dockerignore` keeps `.env`, `data/`, the frontend and tests out of the image. With `REQUIRE_KAFKA=1` set in the image, the container refuses to start without Kafka settings instead of silently running on the in-memory bus. Verified on 28 Nov: the container took over from the host processor on Condense Kafka at 7 events/s.
+
+### D-16 · A restart never lowers an alert
+That test showed that a fresh processor forgot EV-002's Critical state. During warm-up it rated the vehicle Normal and the backend closed the open incident. Deployments restart processes, so this is a safety bug.
+Fix: on start-up the processor reads the tail of `vortex_risk_decisions` (read-only, no consumer group, about 2 s) and restores each vehicle's last Watch / Critical / Recovering state. While a restored vehicle re-collects data, its state and score are kept, with the explanation "processor restarted: re-evaluating …". After that, normal hysteresis continues from the restored state, so Critical still needs 60 s of clear evidence before Recovering. Verified on Condense: across a restart, EV-002 stayed Critical with its incident open.
