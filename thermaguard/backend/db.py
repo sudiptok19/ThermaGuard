@@ -176,7 +176,7 @@ class OutboundMessage(Base):
     vehicle_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     rider_user_id: Mapped[str] = mapped_column(String(40))
     alert_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    channel: Mapped[str] = mapped_column(String(16))  # whatsapp | simulated
+    channel: Mapped[str] = mapped_column(String(16))  # sms | whatsapp | simulated
     to_masked: Mapped[str] = mapped_column(String(24))
     body: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))  # queued | sent | failed | simulated

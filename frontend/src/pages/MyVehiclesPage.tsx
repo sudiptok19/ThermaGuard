@@ -135,7 +135,7 @@ export function MyVehiclesPage() {
           q.data.map((v) => <VehicleCard key={v.summary.vehicle_id} v={v} />)
         )}
         <p className="text-center text-xs text-muted-foreground">
-          Battery warnings also arrive on WhatsApp and as phone notifications. Smoke or fire? Move away and call 112.
+          Critical battery warnings also arrive by text message and as phone notifications. Smoke or fire? Move away and call 112.
         </p>
       </main>
     </div>

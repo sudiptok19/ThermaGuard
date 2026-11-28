@@ -1,10 +1,12 @@
-"""Rider messages over WhatsApp (Twilio), Critical warnings only.
+"""Rider messages over SMS or WhatsApp (Twilio), Critical warnings only.
 
 Configured from `.env` (never committed):
     TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   -> send for real through Twilio's Messages API
-    TWILIO_WHATSAPP_FROM                    -> sender; default is Twilio's WhatsApp sandbox number
+    TWILIO_SMS_FROM                         -> if set: plain SMS from this Twilio number (+1…)
+    TWILIO_WHATSAPP_FROM                    -> otherwise WhatsApp; default is Twilio's sandbox
 Without credentials every message is recorded as "simulated" in the outbox and nothing leaves
-this machine. With the sandbox, only phones that joined it (by sending its join code) receive.
+this machine. With the WhatsApp sandbox, only phones that joined it receive. SMS to Indian
+numbers from an international number may be filtered by carriers (no DLT registration).
 
 Privacy: phone numbers are personal data. They are read from the rider profile at send time,
 masked in the outbox, the audit trail and logs, and never returned by any rider-facing API.
@@ -50,6 +52,11 @@ class TwilioSettings:
     account_sid: str
     auth_token: str = field(repr=False)
     whatsapp_from: str = TWILIO_SANDBOX_FROM
+    sms_from: str | None = None  # when set, plain SMS is used instead of WhatsApp
+
+    @property
+    def channel(self) -> str:
+        return "sms" if self.sms_from else "whatsapp"
 
 
 def twilio_from_env() -> TwilioSettings | None:
@@ -60,7 +67,27 @@ def twilio_from_env() -> TwilioSettings | None:
     sender = os.environ.get("TWILIO_WHATSAPP_FROM", "").strip() or TWILIO_SANDBOX_FROM
     if not sender.startswith("whatsapp:"):
         sender = f"whatsapp:{sender}"
-    return TwilioSettings(sid, token, sender)
+    sms = "".join(ch for ch in os.environ.get("TWILIO_SMS_FROM", "") if ch.isdigit() or ch == "+") or None
+    if sms is not None and not E164.match(sms):
+        log.warning("TWILIO_SMS_FROM is not an international number (+1…); using WhatsApp instead")
+        sms = None
+    return TwilioSettings(sid, token, sender, sms)
+
+
+def critical_sms(view: RiderAlertView, reminder: bool) -> str:
+    """Short plain-text (GSM-7, no emoji) version: about 2 SMS segments."""
+    a = view.alert
+    act = {
+        "charging": "Move away from the vehicle and charger. Do not touch them.",
+        "keep away": "Do not ride it. Stay away from the vehicle.",  # parked
+    }
+    title = a.title.lower()
+    how = next((v for k, v in act.items() if k in title), "When safe, pull over, switch off and move away.")
+    return (
+        f"{'REMINDER: ' if reminder else ''}ThermaGuard ALERT {a.vehicle_id}: battery overheating risk. "
+        f"{how} Do not open, touch or cool the battery. Smoke/fire: call 112. "
+        "Confirm in the rider app once stopped. (Demo, synthetic data)"
+    )
 
 
 def critical_text(view: RiderAlertView, rider_name: str, reminder: bool) -> str:
@@ -98,13 +125,18 @@ class MessagingService:
 
     @property
     def channel(self) -> str:
-        return "whatsapp" if self.twilio is not None or self.sender != self._twilio_send else "simulated"
+        if self.twilio is not None:
+            return self.twilio.channel
+        return "whatsapp" if self.sender != self._twilio_send else "simulated"
 
     def status(self) -> dict:
+        ch = self.channel
         return {
-            "channel": self.channel,
-            "provider": "Twilio WhatsApp" if self.twilio else None,
-            "sandbox": bool(self.twilio and self.twilio.whatsapp_from == TWILIO_SANDBOX_FROM),
+            "channel": ch,
+            "provider": {"sms": "Twilio SMS", "whatsapp": "Twilio WhatsApp"}.get(ch) if self.twilio else None,
+            "sandbox": bool(
+                ch == "whatsapp" and self.twilio and self.twilio.whatsapp_from == TWILIO_SANDBOX_FROM
+            ),
             "sends": "Critical warnings and one reminder",
         }
 
@@ -115,10 +147,14 @@ class MessagingService:
         if tw is None:
             return "simulated", None, None
         url = f"https://api.twilio.com/2010-04-01/Accounts/{tw.account_sid}/Messages.json"
+        if tw.sms_from:
+            data = {"From": tw.sms_from, "To": to, "Body": body}
+        else:
+            data = {"From": tw.whatsapp_from, "To": f"whatsapp:{to}", "Body": body}
         try:
             r = httpx.post(
                 url,
-                data={"From": tw.whatsapp_from, "To": f"whatsapp:{to}", "Body": body},
+                data=data,
                 auth=(tw.account_sid, tw.auth_token),
                 timeout=15,
             )
@@ -164,7 +200,7 @@ class MessagingService:
             channel=self.channel,
             to_masked=mask_phone(phone),
             body=body,
-            status="queued" if (phone and self.channel == "whatsapp") else "simulated",
+            status="queued" if (phone and self.channel != "simulated") else "simulated",
             created_at=utcnow(),
         )
         if not phone:
@@ -201,7 +237,9 @@ class MessagingService:
                 org_id=org_id,
                 rider=user,
                 phone=prof.phone,
-                body=critical_text(view, user.display_name, reminder),
+                body=critical_sms(view, reminder)
+                if self.channel == "sms"
+                else critical_text(view, user.display_name, reminder),
                 vehicle_id=view.alert.vehicle_id,
                 alert_id=view.alert.alert_id,
             )

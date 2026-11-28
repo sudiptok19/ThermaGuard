@@ -318,7 +318,7 @@ export interface OutboundMessageOut {
   message_id: string
   vehicle_id: string | null
   rider_user_id: string
-  channel: 'whatsapp' | 'simulated'
+  channel: 'sms' | 'whatsapp' | 'simulated'
   to_masked: string
   body: string
   status: 'queued' | 'sent' | 'failed' | 'simulated'
@@ -327,7 +327,7 @@ export interface OutboundMessageOut {
 }
 
 export interface MessagingStatus {
-  channel: 'whatsapp' | 'simulated'
+  channel: 'sms' | 'whatsapp' | 'simulated'
   provider: string | null
   sandbox: boolean
   sends: string

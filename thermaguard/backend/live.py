@@ -213,7 +213,9 @@ class Live:
         msg = self.messaging.critical_alert(view, org, reminder)
         if msg is None:
             return
-        how = "WhatsApp" if msg.status == "queued" else "Message (simulated, not sent)"
+        how = {"sms": "SMS", "whatsapp": "WhatsApp"}.get(msg.channel, "Message")
+        if msg.status != "queued":
+            how = "Message (simulated, not sent)"
         note = f"{how}{' reminder' if reminder else ''} to the assigned rider ({msg.to_masked})."
         if msg.error:
             note += f" {msg.error}"

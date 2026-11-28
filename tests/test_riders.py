@@ -172,3 +172,53 @@ def test_message_text_and_masking():
     )
     assert text.startswith("⚠️ ThermaGuard alert for EV-002") and "certified" not in text.lower()
     assert "Only once you have stopped" in text and len(text) <= 1500
+
+
+def test_sms_channel_sends_short_plain_text(riders, monkeypatch):
+    application, admin, _, _, _ = riders
+    m = application.state.live.messaging
+    m.twilio = TwilioSettings("AC_test", "token-test", sms_from="+14155550100")
+    calls = []
+
+    class Resp:
+        status_code = 201
+
+        @staticmethod
+        def json():
+            return {"sid": "SM_sms_1"}
+
+    monkeypatch.setattr(
+        "thermaguard.backend.messaging.httpx.post",
+        lambda url, data, auth, timeout: calls.append((url, data, auth)) or Resp(),
+    )
+    m.sender = m._twilio_send
+    story(("cell_imbalance", 420), live=application.state.live)
+    assert len(calls) == 1
+    url, data, auth = calls[0]
+    assert url.endswith("/Accounts/AC_test/Messages.json") and auth == ("AC_test", "token-test")
+    assert data["From"] == "+14155550100" and data["To"] == PHONE  # plain SMS, no whatsapp: prefix
+    body = data["Body"]
+    assert body.isascii() and len(body) <= 306  # GSM-7, at most 2 segments
+    assert "EV-002" in body and "pull over" in body and "112" in body
+    msg = admin.get("/api/messages").json()
+    assert msg["status"]["channel"] == "sms" and msg["status"]["provider"] == "Twilio SMS"
+    assert msg["messages"][0]["status"] == "sent" and msg["messages"][0]["channel"] == "sms"
+    inc = admin.get("/api/incidents?open=true").json()[0]
+    notes = [e["note"] for e in admin.get(f"/api/incidents/{inc['incident_id']}").json()["events"]]
+    assert any(n and n.startswith("SMS to the assigned rider") for n in notes)
+
+
+def test_twilio_settings_from_env(monkeypatch):
+    from thermaguard.backend.messaging import twilio_from_env
+
+    for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_SMS_FROM", "TWILIO_WHATSAPP_FROM"):
+        monkeypatch.delenv(k, raising=False)
+    assert twilio_from_env() is None
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "AC1")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "secret-token")
+    tw = twilio_from_env()
+    assert tw.channel == "whatsapp" and "secret-token" not in repr(tw)
+    monkeypatch.setenv("TWILIO_SMS_FROM", "+1 415 555 0100")
+    assert twilio_from_env().channel == "sms" and twilio_from_env().sms_from == "+14155550100"
+    monkeypatch.setenv("TWILIO_SMS_FROM", "12345")
+    assert twilio_from_env().channel == "whatsapp"  # invalid number falls back, never guesses

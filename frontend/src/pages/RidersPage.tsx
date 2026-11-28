@@ -1,4 +1,4 @@
-// Riders: who rides which vehicle, their phone number for WhatsApp alerts, and the message outbox.
+// Riders: who rides which vehicle, their phone number for SMS / WhatsApp alerts, and the outbox.
 // Phone numbers are personal data: visible here to the organisation's admins/operators only.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -112,7 +112,7 @@ function RiderDialog({
           <DialogDescription>
             {secret
               ? `Share this temporary password with ${email} through a secure channel. They set their own at first sign-in.`
-              : 'Critical battery warnings for the assigned vehicles are sent to this phone on WhatsApp.'}
+              : 'Critical battery warnings for the assigned vehicles are sent to this phone (SMS or WhatsApp).'}
           </DialogDescription>
         </DialogHeader>
         {secret ? (
@@ -142,7 +142,7 @@ function RiderDialog({
               </div>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="r-phone">WhatsApp number</Label>
+              <Label htmlFor="r-phone">Mobile number</Label>
               <Input
                 id="r-phone"
                 inputMode="tel"
@@ -152,7 +152,7 @@ function RiderDialog({
                 onChange={(e) => setPhone(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                International format. Leave empty to skip WhatsApp for this rider.
+                International format (+91…). Leave empty to skip text alerts for this rider.
               </p>
             </div>
             <div className="grid gap-1.5">
@@ -193,8 +193,8 @@ export function RidersPage() {
     mutationFn: (id: string) => api.riderTestMessage(id),
     onSuccess: (m) => {
       void outbox.refetch()
-      if (m.status === 'simulated') toast.message('Recorded as simulated', { description: m.error ?? 'WhatsApp is not configured.' })
-      else toast.success(`Test message queued to ${m.to_masked}`)
+      if (m.status === 'simulated') toast.message('Recorded as simulated', { description: m.error ?? 'Text alerts are not configured.' })
+      else toast.success(`Test ${m.channel === 'sms' ? 'SMS' : 'WhatsApp'} queued to ${m.to_masked}`)
     },
     onError: (e) => toast.error(errText(e, 'Could not send the test message.')),
   })
@@ -222,15 +222,15 @@ export function RidersPage() {
       {status && (
         <Alert className="flex items-start gap-2">
           <MessageCircle className="mt-0.5 size-4 shrink-0" />
-          {status.channel === 'whatsapp' ? (
+          {status.channel !== 'simulated' ? (
             <span>
-              <strong>WhatsApp alerts are on</strong> ({status.provider}
+              <strong>{status.channel === 'sms' ? 'SMS' : 'WhatsApp'} alerts are on</strong> ({status.provider}
               {status.sandbox ? ', sandbox: each rider must first send the join code to the sandbox number' : ''}).
               Sends {status.sends.toLowerCase()}.
             </span>
           ) : (
             <span>
-              <strong>WhatsApp is not configured</strong>: messages are recorded below as “simulated” and not sent.
+              <strong>Text alerts are not configured</strong>: messages are recorded below as “simulated” and not sent.
               Add the Twilio keys to <code>.env</code> to send them (see README).
             </span>
           )}
@@ -248,7 +248,7 @@ export function RidersPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Rider</TableHead>
-                  <TableHead>WhatsApp number</TableHead>
+                  <TableHead>Mobile number</TableHead>
                   <TableHead>Vehicles</TableHead>
                   <TableHead>Last sign-in</TableHead>
                   {isAdmin && <TableHead className="text-right">Actions</TableHead>}
@@ -296,7 +296,7 @@ export function RidersPage() {
                           size="sm"
                           variant="outline"
                           disabled={!r.phone || test.isPending}
-                          title={r.phone ? 'Send a test WhatsApp message' : 'Add a number first'}
+                          title={r.phone ? 'Send a test message' : 'Add a number first'}
                           onClick={() => test.mutate(r.user_id)}
                         >
                           <Send /> Test
