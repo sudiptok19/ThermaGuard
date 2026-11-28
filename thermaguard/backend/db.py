@@ -185,6 +185,20 @@ class OutboundMessage(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
 
 
+class IncidentBriefingRow(Base):
+    """AI-generated incident briefing (advisory; never changes the incident)."""
+
+    __tablename__ = "incident_briefings"
+    briefing_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.incident_id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    created_by: Mapped[str] = mapped_column(String(120))  # staff display name (staff-only view)
+    model: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class PushSubscriptionRow(Base):
     """A browser registered for Web Push rider warnings on one vehicle (SIMULATED rider app).
     endpoint/p256dh/auth are what the push service needs to deliver to that browser; they are

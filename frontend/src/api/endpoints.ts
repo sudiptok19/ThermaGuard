@@ -75,6 +75,20 @@ export interface PipelineView {
   at: string
 }
 
+export interface BriefingResponse {
+  configured: boolean
+  sources: string[]
+  briefing: {
+    text: string
+    model: string
+    source: 'claude' | 'local_ai' | 'auto'
+    ai_generated: boolean
+    created_at: string
+    created_by: string
+    note: string | null
+  } | null
+}
+
 const enc = encodeURIComponent
 
 export const api = {
@@ -104,6 +118,9 @@ export const api = {
     return request<Incident[]>(`/api/incidents?${q}`)
   },
   incident: (id: string) => request<IncidentDetail>(`/api/incidents/${enc(id)}`),
+  incidentBriefing: (id: string) => request<BriefingResponse>(`/api/incidents/${enc(id)}/briefing`),
+  generateBriefing: (id: string) =>
+    request<BriefingResponse>(`/api/incidents/${enc(id)}/briefing`, { method: 'POST' }),
   acknowledge: (id: string, note?: string) =>
     request<Incident>(`/api/incidents/${enc(id)}/ack`, { json: { note: note || null } }),
 

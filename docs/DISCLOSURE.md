@@ -14,6 +14,7 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
   - 28 Nov: **rider accounts and WhatsApp outbox** (`docs/DECISIONS.md` D-20). New: `frontend/src/pages/MyVehiclesPage.tsx` (rider home, route `/my`), `frontend/src/pages/RidersPage.tsx` (staff Riders page, route `/riders`). Changed: rider types and the `rider` role in `types/contracts.ts`, role rank in `stores/auth.ts`, a `RequireStaff` guard in `routes/guards.tsx`, routes in `router.tsx`, a "Riders" nav item in `AppLayout.tsx`, rider API calls in `api/endpoints.ts`, polling for riders in `RiderPage.tsx`, an `enabled` option in `hooks/useLiveSocket.ts`, and the "Rider messaged" label in `lib/rider.ts` / `IncidentTimeline.tsx`. Commit: see `git log -- frontend/src/pages/RidersPage.tsx`.
   - 29 Nov: **Live pipeline page** (`docs/DECISIONS.md` D-22). New: `frontend/src/pages/PipelinePage.tsx` (route `/pipeline`). Changed: a nav item in `AppLayout.tsx`, the route in `router.tsx`, the `PipelineView` type and call in `api/endpoints.ts`, and a small flow animation in `index.css`. Commit: see `git log -- frontend/src/pages/PipelinePage.tsx`.
   - 29 Nov: **chart scale and simulation-panel fixes.** `TimeSeriesChart.tsx` gained a minimum y-range (`minSpan`, tested in `components.test.tsx`) so sensor noise on a healthy pack isn't stretched over the whole chart. `VehiclePage.tsx` uses it, and fixes the risk-score axis at 0–100 so the Watch and Critical lines are always visible. `ScenarioBar.tsx` retries after a backend restart instead of staying "unavailable". Commit: see `git log -- frontend/src/components/TimeSeriesChart.tsx`.
+  - 29 Nov: **AI incident briefing card** (`docs/DECISIONS.md` D-23). New: `frontend/src/components/BriefingCard.tsx`. Changed: the card on `VehiclePage.tsx`, and two calls in `api/endpoints.ts`. Commit: see `git log -- frontend/src/components/BriefingCard.tsx`.
 
 ## 2. Built during the event window
 
@@ -30,6 +31,10 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
 - **Claude Code (Anthropic, Claude Opus 5.5)** was used for code generation, tests and documentation, before the event (frontend) and during it (backend/pipeline). Team members ‹names› directed, reviewed and tested all of the work.
 - No other teams' code or personal data was given to any AI tool. Event credentials are kept in a git-ignored `.env`.
 - Incident: on 28 Nov 2026 (~00:35 IST) a Condense username and password were pasted into the AI chat (again at ~01:15 IST, and visible in a screenshot at ~12:20 IST). The assistant did not use or store them. Separately, commit `5c6c382` (pushed 12:14 IST) accidentally included the then-current Kafka username and password in `.env.example`; that password had already been rotated by the organisers when this was found (~13:25 IST), and the template was restored blank (see `docs/DECISIONS.md` D-13). The password was not changed.
+
+## 4b. AI inside the product
+
+- The **incident briefing** (D-23) summarises an incident in plain language for fleet managers. It uses Anthropic's Claude API (team's own key from `.env`) or, for free, a local open model through Ollama; otherwise a rule-based auto-summary with no AI. It is advisory, always labelled with its source ("AI-generated · Claude", "AI-generated · local model" or "Auto-summary · no AI"), and cannot change any risk state. Only synthetic battery data is sent to an AI, with no names, contact details or notes.
 
 ## 5. Safety framing
 

@@ -11,6 +11,7 @@
 | 7 | Phone alerts over other apps (Web Push) | ✅ VAPID-signed push per vehicle, 30 s reminder, endpoint allowlist; 77 Python / 59 frontend tests. Needs a check in a real browser (the app's built-in pane blocks notifications) (D-19) |
 | 8 | Rider accounts + WhatsApp alerts | ✅ rider role (own vehicles only), Riders page with phone + assignment, Critical-only WhatsApp via Twilio (simulated without keys), outbox, timeline event; 83 Python / 59 frontend tests. Plain SMS added as a second Twilio channel (`TWILIO_SMS_FROM`, D-21); real delivery needs the Twilio keys in `.env` (D-20) |
 | 9 | Live pipeline page | ✅ two-lane Condense flow with live rates, consumer-group check ("Runs in Condense"), KPIs; 87 Python / 59 frontend tests (D-22) |
+| 10 | Incident briefing | ✅ Claude → local Ollama model → rule-based auto-summary, safety check on AI text, no personal data sent; 96 Python / 60 frontend tests. Verified live with the auto-summary (Claude account had no credit; Ollama not installed) (D-23) |
 | 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); **risk engine deployed inside Condense** (Transform v1.0.2, D-17); still to do: pitch video, submission |
 
 ## Log
@@ -29,3 +30,5 @@
 - **28 Nov ~23:30 IST: SMS channel (D-21).** The WhatsApp sandbox join failed for our Twilio account, so rider alerts can now go as plain SMS from the account's Twilio number (`TWILIO_SMS_FROM`): short GSM-7 text, same Critical-only rule, same outbox and timeline. 85 Python / 59 frontend tests.
 - **28 Nov 23:36 IST: real SMS verified.** EV-002 Critical (via the Condense-hosted engine and notifier) → Twilio SMS delivered to the presenter's phone, plus the 30 s reminder (D-21).
 - **29 Nov ~00:25 IST: Live pipeline page (D-22).** Shows the Condense data flow with live rates; both transforms verified Stable inside Condense from Kafka's consumer groups; 7.0 events/s in, 7.0 decisions/s out.
+- **29 Nov ~01:00 IST: AI incident briefing (D-23).** Operators can ask Claude for a plain-language briefing of an incident's evidence; advisory only, synthetic battery data only. Tested with a fake AI client (privacy, safety prompt, permissions, refusals); the live call needs the team's API key.
+- **29 Nov ~01:45 IST: free briefing fallbacks.** The Anthropic account had no API credit, so the briefing now falls back to a local Ollama model and then a rule-based auto-summary, with a safety check on any AI text. Verified live: EV-002's Critical incident briefed by the auto-summary, with the reason shown.

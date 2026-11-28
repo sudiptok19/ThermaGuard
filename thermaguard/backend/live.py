@@ -18,6 +18,7 @@ from fastapi import WebSocket
 from sqlalchemy import delete, select
 from sqlalchemy.orm import sessionmaker
 
+from thermaguard.backend.briefing import BriefingService
 from thermaguard.backend.db import DecisionRow, Vehicle
 from thermaguard.backend.incidents import Change, IncidentService
 from thermaguard.backend.messaging import MessagingService
@@ -117,6 +118,7 @@ class Live:
         self.push = push or PushService(sm)
         self.messaging = MessagingService(sm)
         self.pipeline = PipelineStats(topics)
+        self.briefing = BriefingService()
         self.hub = Hub()
         self.incidents = IncidentService()
         self.rider = RiderService(self.incidents)

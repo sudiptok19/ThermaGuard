@@ -25,8 +25,11 @@ from thermaguard.backend.auth import (
     require_signed_in,
     require_viewer,
 )
+from thermaguard.backend.briefing import COOLDOWN_S as BRIEFING_COOLDOWN_S
+from thermaguard.backend.briefing import BriefingUnavailable, incident_facts
 from thermaguard.backend.db import (
     ApiKey,
+    IncidentBriefingRow,
     IncidentEventRow,
     IncidentRow,
     Org,
@@ -416,6 +419,88 @@ def acknowledge(
         raise HTTPException(409, "Incident is already closed.")
     lv.publish_change(lv.org_of[row.vehicle_id], change)
     return change.incident
+
+
+# ---------------------------------------------------------------- AI incident briefing (advisory)
+
+
+def briefing_out(b: IncidentBriefingRow | None, note: str | None = None) -> dict | None:
+    if b is None:
+        return None
+    source = (
+        "auto" if b.model.startswith("auto-summary") else ("local_ai" if "(local" in b.model else "claude")
+    )
+    return {
+        "text": b.text,
+        "model": b.model,
+        "source": source,
+        "ai_generated": source != "auto",
+        "created_at": b.created_at,
+        "created_by": b.created_by,
+        "note": note,
+    }
+
+
+def latest_briefing(db: Session, incident_id: str) -> IncidentBriefingRow | None:
+    q = (
+        select(IncidentBriefingRow)
+        .where(IncidentBriefingRow.incident_id == incident_id)
+        .order_by(IncidentBriefingRow.created_at.desc())
+        .limit(1)
+    )
+    return db.scalar(q)
+
+
+@router.get("/incidents/{incident_id}/briefing")
+def incident_briefing(
+    incident_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> dict:
+    lv = live(request)
+    incident_for(db, lv, p, incident_id)
+    return {
+        "configured": True,
+        "sources": lv.briefing.sources(),
+        "briefing": briefing_out(latest_briefing(db, incident_id)),
+    }
+
+
+@router.post("/incidents/{incident_id}/briefing", status_code=201)
+def generate_incident_briefing(
+    incident_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_operator)]
+) -> dict:
+    """Ask Claude for a plain-language briefing of the incident's evidence (synthetic data only;
+    no names, numbers or notes are sent). Never changes the incident or its risk state."""
+    lv = live(request)
+    row = incident_for(db, lv, p, incident_id)
+    prev = latest_briefing(db, incident_id)
+    if prev is not None and (utcnow() - prev.created_at).total_seconds() < BRIEFING_COOLDOWN_S:
+        raise HTTPException(429, "A briefing was just generated. Wait a few seconds before asking again.")
+    inc = Incident.model_validate_json(row.payload)
+    evs = db.scalars(
+        select(IncidentEventRow)
+        .where(IncidentEventRow.incident_id == incident_id)
+        .order_by(IncidentEventRow.at)
+    ).all()
+    facts = incident_facts(
+        inc, [IncidentEvent.model_validate_json(e.payload) for e in evs], lv.decisions.get(inc.vehicle_id)
+    )
+    try:
+        b = lv.briefing.generate(facts)
+    except BriefingUnavailable as e:
+        raise HTTPException(503, str(e)) from None
+    out = IncidentBriefingRow(
+        briefing_id=auth.new_id("BRF"),
+        incident_id=incident_id,
+        created_at=utcnow(),
+        created_by=p.display_name,
+        model=b.model,
+        text=b.text,
+        input_tokens=b.input_tokens,
+        output_tokens=b.output_tokens,
+    )
+    db.add(out)
+    db.commit()
+    return {"configured": True, "sources": lv.briefing.sources(), "briefing": briefing_out(out, b.note)}
 
 
 # ---------------------------------------------------------------- rider app (SIMULATED)

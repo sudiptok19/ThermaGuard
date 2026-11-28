@@ -31,6 +31,13 @@ Open http://localhost:5173 and sign in with an account from `data/demo_credentia
 In `condense` mode the risk engine runs **inside Condense** (Pipelines → Transform `thermaguard-risk-engine`); the launcher checks that it is connected (`kafka_check --engine`). Use `--local-engine` to run one on this machine instead.
 The rider notifier is used from Condense when it is connected (`kafka_check --notifier`); otherwise the launcher starts one locally.
 
+**Incident briefing:** an operator opens a vehicle with an incident and clicks **Generate briefing** for a plain-language summary with next steps. It is advisory and never changes the risk state. Sources, in order (the card shows which one wrote it):
+1. **Claude** (Opus 5.5): set `ANTHROPIC_API_KEY` in `.env`. It needs API credit; each briefing costs a few cents.
+2. **A free local AI:** install Ollama from ollama.com, run `ollama pull llama3.2` once, and keep the Ollama app running. Nothing leaves your machine.
+3. **Auto-summary (no AI):** always available.
+
+Only synthetic battery data is sent to any AI (no names or numbers), and AI text that fails a safety check is discarded.
+
 **Live pipeline:** the **Live pipeline** page in the sidebar shows the real Condense flow with live rates on every topic. It also measures where each stream service runs, using Kafka's consumer groups: the risk engine and rider notifier show "Runs in Condense". Good for the demo video.
 
 **Simulated rider app:** open http://localhost:5173/rider/EV-002 (signed in) next to the dashboard. When EV-002 turns Critical, the phone screen turns red with what to do; "I have stopped and moved away" acknowledges it. Without an acknowledgement for 60 s, the operator gets a "rider unresponsive" alert. Every step is on the incident timeline.

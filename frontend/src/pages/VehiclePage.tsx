@@ -6,6 +6,7 @@ import { api } from '@/api/endpoints'
 import { Spinner } from '@/components/common'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { IncidentTimeline } from '@/components/IncidentTimeline'
+import { BriefingCard } from '@/components/BriefingCard'
 import { RiderStatus } from '@/components/RiderStatus'
 import { StateBadge } from '@/components/StateBadge'
 import { TimeSeriesChart, type Row, type Series, type ThemeToken } from '@/components/TimeSeriesChart'
@@ -263,6 +264,9 @@ export function VehiclePage() {
               )}
             </CardContent>
           </Card>
+          )}
+          {caps.incidents && latest && (
+            <BriefingCard incidentId={latest.incident_id} canGenerate={hasRole(me, 'operator')} />
           )}
         </div>
       </div>
