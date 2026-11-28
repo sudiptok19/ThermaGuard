@@ -181,6 +181,19 @@ const PUSH_TEXT: Record<PushState, string> = {
   insecure: 'Background alerts need a secure (https) page. See the README for phone setup.',
 }
 
+/** Plain reason when the browser refuses to create a push subscription. */
+function pushErrorText(err: unknown): string {
+  const brave = 'brave' in navigator
+  if (brave) {
+    return 'Brave blocks web push by default: turn on brave://settings/privacy → "Use Google services for push messaging", relaunch, and try again.'
+  }
+  const msg = err instanceof Error ? err.message : ''
+  if (/push service|AbortError|registration failed/i.test(msg)) {
+    return 'This browser could not reach its push service. Try Chrome, or check that push messaging is allowed.'
+  }
+  return `Could not turn on alerts${msg ? ` (${msg})` : ''}. Try again.`
+}
+
 /** Register this phone for Web Push so warnings show over other apps (e.g. navigation). */
 function PhoneAlerts({ vehicleId }: { vehicleId: string }) {
   const [state, setState] = useState<PushState | null>(null)
@@ -195,8 +208,8 @@ function PhoneAlerts({ vehicleId }: { vehicleId: string }) {
     setError(null)
     try {
       setState(state === 'on' ? await disablePush() : await enablePush(vehicleId))
-    } catch {
-      setError('Could not turn on alerts. Try again.')
+    } catch (err) {
+      setError(pushErrorText(err))
     } finally {
       setBusy(false)
     }
