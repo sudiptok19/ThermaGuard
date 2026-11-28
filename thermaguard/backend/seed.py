@@ -6,6 +6,9 @@ never printed or logged. Demo accounts are ready to use; admins can reset them o
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,7 +35,8 @@ ORGS = [
         [("admin@northwind.example", "Leo Fernandes (Fleet admin)", "admin")],
     ),
 ]
-CREDENTIALS_FILE = ROOT / "data" / "demo_credentials.md"
+# DEMO_CREDENTIALS_FILE lets a second, throwaway stack keep its logins apart from the main demo.
+CREDENTIALS_FILE = Path(os.environ.get("DEMO_CREDENTIALS_FILE") or ROOT / "data" / "demo_credentials.md")
 
 
 def seed_if_empty(db: Session) -> bool:

@@ -8,7 +8,8 @@ Signs in as the local demo admin (data/demo_credentials.md), resets the fleet, t
   t+0   EV-002 cell-group imbalance   → Watch → Critical, localized to G4
   t+30  EV-003 post-charge heating    → idle heating → Watch → Critical, localized to G3
   t+60  EV-005 sensor dropout         → Sensor fault / Unknown (never Normal)
-and prints every state change and incident as it happens. Optional recovery afterwards.
+and prints every state change, incident and rider-warning step as it happens (open
+/rider/EV-002 to acknowledge as the rider; otherwise it escalates after 60 s). Optional recovery.
 """
 
 from __future__ import annotations
@@ -40,6 +41,12 @@ LABEL = {
     "CRITICAL": "Critical",
     "SENSOR_FAULT": "Sensor fault / Unknown",
     "RECOVERING": "Recovering",
+}
+
+RIDER = {
+    "warned": "warned on the rider app (simulated); waiting for acknowledgement",
+    "acknowledged": "acknowledged: stopped and moved away",
+    "unresponsive": "UNRESPONSIVE after the timeout: operator alerted",
 }
 
 
@@ -98,6 +105,7 @@ def main() -> None:
 
     states: dict[str, str] = {}
     seen_events: set[str] = {i["incident_id"] for i in c.get("/api/incidents?open=true&limit=200").json()}
+    rider: dict[str, str | None] = {}
     pending = list(STORY)
     recovered = False
     t0 = time.monotonic()
@@ -128,6 +136,10 @@ def main() -> None:
             if iid not in seen_events:
                 seen_events.add(iid)
                 print(f"[{elapsed:5.0f}s]   incident opened for {inc['vehicle_id']} → {LABEL[inc['state']]}")
+            rs = inc.get("rider_status")
+            if rs and rider.get(iid) != rs:
+                print(f"[{elapsed:5.0f}s]   {inc['vehicle_id']} rider: {RIDER[rs]}")
+            rider[iid] = rs
         time.sleep(2)
     print("story complete")
 

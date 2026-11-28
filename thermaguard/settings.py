@@ -41,8 +41,12 @@ class Topics:
     def health(self) -> str:
         return f"{self.prefix}system_health"
 
+    @property
+    def rider_alerts(self) -> str:
+        return f"{self.prefix}rider_alerts"
+
     def all(self) -> list[str]:
-        return [self.telemetry, self.rejected, self.decisions, self.health]
+        return [self.telemetry, self.rejected, self.decisions, self.health, self.rider_alerts]
 
     def group(self, name: str) -> str:
         return f"{self.prefix}{name}"

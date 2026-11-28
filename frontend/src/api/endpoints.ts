@@ -8,6 +8,8 @@ import type {
   Incident,
   IncidentDetail,
   Me,
+  RiderAlertView,
+  RiderInbox,
   Role,
   SystemHealth,
   UserOut,
@@ -74,6 +76,11 @@ export const api = {
   incident: (id: string) => request<IncidentDetail>(`/api/incidents/${enc(id)}`),
   acknowledge: (id: string, note?: string) =>
     request<Incident>(`/api/incidents/${enc(id)}/ack`, { json: { note: note || null } }),
+
+  // rider app (SIMULATED)
+  riderInbox: (vehicleId: string) => request<RiderInbox>(`/api/rider/${enc(vehicleId)}`),
+  riderAck: (alertId: string) =>
+    request<RiderAlertView>(`/api/rider/alerts/${enc(alertId)}/ack`, { method: 'POST' }),
 
   // simulation (admin)
   scenarios: () => request<ScenarioInfo[]>('/api/scenarios'),

@@ -57,8 +57,19 @@ RecommendedAction = Literal[
     "MONITOR_RECOVERY",
 ]
 IncidentEventKind = Literal[
-    "opened", "escalated", "de_escalated", "recovering", "closed", "acknowledged", "sensor_fault"
+    "opened",
+    "escalated",
+    "de_escalated",
+    "recovering",
+    "closed",
+    "acknowledged",
+    "sensor_fault",
+    "rider_warned",
+    "rider_acknowledged",
+    "rider_unresponsive",
 ]
+RiderAlertLevel = Literal["critical", "advisory", "monitoring_unavailable", "cleared"]
+RiderStatus = Literal["warned", "acknowledged", "unresponsive"]
 Role = Literal["admin", "operator", "viewer"]
 
 # Lower number = more urgent; used for fleet sorting.
@@ -209,6 +220,10 @@ class Incident(Model):
     acknowledged_at: UtcDatetime | None = None
     closed_at: UtcDatetime | None = None
     source_event_sequence: int | None = None
+    # Rider warning (SIMULATED rider app): set when a Critical warning was sent to the rider.
+    rider_status: RiderStatus | None = None
+    rider_warned_at: UtcDatetime | None = None
+    rider_acknowledged_at: UtcDatetime | None = None
     synthetic: bool = True
 
 
@@ -239,6 +254,41 @@ class SystemHealth(Model):
     at: UtcDatetime
 
 
+# ---------------------------------------------------------------- rider warnings (SIMULATED)
+
+
+class RiderAlert(Model):
+    """Published by the rider notifier to vortex_rider_alerts. Advisory only: it tells the rider
+    to get to safety; it never commands the vehicle or overrides the BMS."""
+
+    alert_id: str
+    vehicle_id: str
+    level: RiderAlertLevel
+    title: str
+    message: str
+    steps: list[str]
+    requires_ack: bool
+    risk_state: RiskState
+    risk_score: int
+    group_id: str | None
+    decision_created_at: UtcDatetime
+    created_at: UtcDatetime
+    simulated: bool = True
+    synthetic: bool = True
+
+
+class RiderAlertView(Model):
+    """A rider alert plus what happened to it after delivery (backend read model)."""
+
+    alert: RiderAlert
+    delivered_at: UtcDatetime
+    acknowledged_at: UtcDatetime | None = None
+    acknowledged_by: str | None = None
+    unresponsive_at: UtcDatetime | None = None
+    superseded_at: UtcDatetime | None = None
+    incident_id: str | None = None
+
+
 # ---------------------------------------------------------------- live feed messages
 
 
@@ -259,6 +309,12 @@ class AckMsg(Model):
     type: Literal["ack"] = "ack"
     incident: Incident
     event: IncidentEvent
+    sent_at: UtcDatetime
+
+
+class RiderAlertMsg(Model):
+    type: Literal["rider_alert"] = "rider_alert"
+    rider_alert: RiderAlertView
     sent_at: UtcDatetime
 
 
@@ -317,6 +373,15 @@ class VehicleDetail(Model):
     decision: RiskDecision | None
     latest_packet: TelemetryPacket | None
     open_incident: Incident | None
+
+
+class RiderInbox(Model):
+    """What the SIMULATED rider app shows for one vehicle."""
+
+    vehicle_id: str
+    current: RiderAlertView | None
+    recent: list[RiderAlertView]
+    ack_timeout_s: int
 
 
 class IncidentDetail(Model):

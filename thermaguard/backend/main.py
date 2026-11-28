@@ -1,8 +1,8 @@
 """FastAPI app: `uv run uvicorn thermaguard.backend.main:app --port 8000`.
 
 Condense mode: consumes decisions/health from Kafka; the simulator and processor run as their own
-processes. Local mode (no Kafka settings): simulator + processor run inside this process on the
-in-memory bus, so the whole demo works offline.
+processes. Local mode (no Kafka settings): simulator + processor + rider notifier run inside this
+process on the in-memory bus, so the whole demo works offline.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from thermaguard.backend.db import make_engine, make_sessionmaker
 from thermaguard.backend.live import Live
 from thermaguard.backend.seed import seed_if_empty
 from thermaguard.bus import Bus, MemoryBus, make_bus
+from thermaguard.notifier.service import NotifierService
 from thermaguard.processor.service import Processor, load_thresholds
 from thermaguard.settings import Settings, load_settings
 from thermaguard.simulator.model import make_fleet
@@ -90,9 +91,10 @@ def create_app(
             proc = Processor(b, settings.topics, app.state.thresholds)
             tasks += [
                 asyncio.create_task(proc.run()),
+                asyncio.create_task(NotifierService(b, settings.topics).run()),
                 asyncio.create_task(publish_loop(b, settings.topics.telemetry, fleet)),
             ]
-            log.info("local mode: simulator + processor running in-process (SYNTHETIC data)")
+            log.info("local mode: simulator + processor + rider notifier running in-process (SYNTHETIC data)")
         else:
             app.state.sim = HttpSim(os.environ.get("SIM_CONTROL_URL", "http://127.0.0.1:8100"))
             log.info("condense mode: consuming %s", settings.topics.decisions)

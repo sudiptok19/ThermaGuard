@@ -3,6 +3,8 @@
 #   ./scripts/run.sh condense [--fresh] [--local-engine]
 #       Condense Kafka (needs .env). The risk engine runs INSIDE Condense (Pipelines → Transform
 #       "thermaguard-risk-engine"); --local-engine runs one on this machine instead.
+#       The rider notifier (SIMULATED rider app) uses the Condense-hosted one when it is connected,
+#       otherwise one is started on this machine.
 #   ./scripts/run.sh local [--fresh]      offline: everything in one process, no Kafka
 #   --fresh   archive the demo database (data/archive/) and start clean, with new demo logins
 # Ports: BACKEND_PORT (default 8000), UI_PORT (5173), SIM_PORT (8100). Ctrl-C stops everything.
@@ -79,10 +81,17 @@ if [ "${MODE}" = "condense" ]; then
     uv run python -m scripts.kafka_check --engine | tail -2 \
       || say "WARNING: no risk engine connected; decisions will not flow until it runs (or use --local-engine)"
   fi
+  if uv run python -m scripts.kafka_check --notifier >/dev/null 2>&1; then
+    say "rider notifier: hosted in Condense (vortex_risk_decisions → vortex_rider_alerts)"
+  else
+    say "rider notifier on this machine → vortex_rider_alerts (not deployed in Condense yet)"
+    uv run python -m thermaguard.notifier >"${LOGS}/notifier.log" 2>&1 &
+    PIDS+=($!)
+  fi
   export SIM_CONTROL_URL="http://127.0.0.1:${SIM_PORT}"
 elif [ "${MODE}" = "local" ]; then
   export STREAM_MODE=local
-  say "local mode: simulator + processor run inside the backend (no Kafka)"
+  say "local mode: simulator + processor + rider notifier run inside the backend (no Kafka)"
 fi
 
 say "backend on :${BACKEND_PORT}"
@@ -100,6 +109,7 @@ cat <<MSG
 
   ThermaGuard is running (${MODE} mode). Advisory prototype · synthetic data · illustrative thresholds.
     Dashboard   http://localhost:${UI_PORT}    (demo sign-in: data/demo_credentials.md)
+    Rider app   http://localhost:${UI_PORT}/rider/EV-002   (SIMULATED)
     API docs    http://localhost:${BACKEND_PORT}/docs
     Logs        ${LOGS}/
   Press Ctrl-C to stop.

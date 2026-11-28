@@ -18,6 +18,20 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    // SIMULATED rider app: a phone-sized page, outside the dashboard layout.
+    path: '/rider/:vehicleId',
+    lazy: async () => {
+      const { RiderPage } = await import('./pages/RiderPage')
+      return {
+        Component: () => (
+          <RequireAuth>
+            <RiderPage />
+          </RequireAuth>
+        ),
+      }
+    },
+  },
+  {
     element: (
       <RequireAuth>
         <AppLayout />

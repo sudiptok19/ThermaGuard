@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Siren } from 'lucide-react'
+import { ArrowLeft, Siren, Smartphone } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { Spinner } from '@/components/common'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { IncidentTimeline } from '@/components/IncidentTimeline'
+import { RiderStatus } from '@/components/RiderStatus'
 import { StateBadge } from '@/components/StateBadge'
 import { TimeSeriesChart, type Row, type Series, type ThemeToken } from '@/components/TimeSeriesChart'
 import { AckDialog } from '@/components/fleet/AckDialog'
@@ -168,6 +169,17 @@ export function VehiclePage() {
             Recommended: {ACTION_LABEL[d.recommended_action]}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{d.explanation}</p>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {openIncident && <RiderStatus incident={openIncident} />}
+          <Link
+            to={`/rider/${encodeURIComponent(vehicleId)}`}
+            target="_blank"
+            rel="noopener"
+            className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          >
+            <Smartphone className="size-3.5" aria-hidden="true" /> Rider app (simulated)
+          </Link>
         </div>
       </Card>
 

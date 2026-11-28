@@ -80,3 +80,15 @@ The processor is published in Condense Core (`app.condense.io`, workspace Vortex
   - Publishing an existing name needs a new version.
   - A missing variable makes the image exit at once (`REQUIRE_KAFKA=1`), which shows as Error with empty logs.
 - **Verified 28 Nov 09:35 UTC:** consumer group `vortex_risk_engine` Stable with one member from Condense's internal network (10.224.x.x). 7 events/s, 0 rejected. EV-002 imbalance ×2: Watch 09:35:56Z → Critical 09:37:08Z on G4. Alert latency p50 185 ms / p95 374 ms. The simulator, backend and dashboard run outside Condense and use only its Kafka topics.
+
+### D-18 · Warning the rider (simulated rider app)
+An alert that only reaches an operator's dashboard leaves out the person most at risk: the rider sitting on the battery. So a Critical decision now also warns the rider.
+- **Who decides:** a separate **rider notifier** service (`thermaguard/notifier`) reads `vortex_risk_decisions` in its own consumer group (`vortex_rider_notifier`) and publishes to `vortex_rider_alerts`. It ships in the same image as the risk engine (`SERVICE=notifier`), so it can run as a second Condense Application. The policy is pure (time comes from the decision) and only reacts to state changes:
+  - Critical → a full-screen warning that the rider must acknowledge.
+  - Watch → a quiet advisory, no acknowledgement (avoids alarm fatigue).
+  - Normal/Watch/Recovering → Sensor fault → "monitoring unavailable".
+  - Back to Normal after an alert → "cleared", with "have it inspected before you ride again" after a Critical.
+- **Wording follows the safety rules:** the rider is told to stop when safe, switch off, move away, keep others away, and call fleet support or emergency services (112). The text never asks anyone to open, touch or cool a battery (a test checks this). It changes with the situation (riding / parked / charging) and claims no certified prediction.
+- **Delivery and escalation** happen in the backend: it stores each alert, pushes it to the rider app over the WebSocket, records the rider's acknowledgement on the incident's audit trail (`rider_warned`, `rider_acknowledged`), and, if a Critical warning is not acknowledged within 60 s (`RIDER_ACK_TIMEOUT_S`, illustrative), marks the rider **unresponsive** and alerts the operator. A late acknowledgement still counts. Neither the rider's nor the operator's acknowledgement changes the risk state.
+- **What is simulated:** the rider app is a phone-sized page (`/rider/:vehicleId`) in the dashboard, labelled "Simulated rider app". Any signed-in member of the vehicle's organisation can act as the rider; API keys cannot. Real SMS or push delivery needs a third-party account and more credentials, so it is out of scope for the contest. The vehicle is never commanded and the BMS is never overridden.
+- **Verified 28 Nov (offline stack):** EV-002 imbalance ×2 → advisory at Watch, Critical warning on the rider page with a 60 s countdown, "rider unresponsive" after 60 s with an operator toast, then the rider's acknowledgement. Every step appeared on the incident timeline.

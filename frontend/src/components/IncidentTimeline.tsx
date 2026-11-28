@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { STATE_META, clock } from '@/lib/format'
+import { EVENT_LABEL } from '@/lib/rider'
 import type { IncidentEvent } from '@/types/contracts'
 
 const DOT: Record<string, string> = {
@@ -10,6 +11,9 @@ const DOT: Record<string, string> = {
   recovering: 'border-blue-600',
   closed: 'border-green-700',
   de_escalated: 'border-amber-500',
+  rider_warned: 'border-[var(--status-watch-bg)]',
+  rider_acknowledged: 'border-primary',
+  rider_unresponsive: 'border-[var(--status-critical-bg)]',
 }
 
 /** Append-only audit trail of one incident. */
@@ -27,7 +31,7 @@ export function IncidentTimeline({ events }: { events: IncidentEvent[] }) {
             aria-hidden="true"
           />
           <span className="tabular text-xs text-muted-foreground">{clock(e.at)}</span>{' '}
-          <span className="font-medium capitalize">{e.kind.replace('_', ' ')}</span>
+          <span className="font-medium">{EVENT_LABEL[e.kind] ?? e.kind}</span>
           {e.state && <span className="text-muted-foreground"> → {STATE_META[e.state].label}</span>}
           {e.score !== null && <span className="text-muted-foreground"> · score {e.score}</span>}
           {e.actor && (
@@ -38,6 +42,9 @@ export function IncidentTimeline({ events }: { events: IncidentEvent[] }) {
           )}
           {e.kind === 'acknowledged' && e.note && (
             <p className="mt-0.5 text-xs text-muted-foreground">“{e.note}”</p>
+          )}
+          {e.kind.startsWith('rider_') && e.note && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{e.note}</p>
           )}
         </li>
       ))}

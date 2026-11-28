@@ -33,6 +33,8 @@ from thermaguard.contracts import (
     IncidentDetail,
     IncidentEvent,
     Localization,
+    RiderAlertView,
+    RiderInbox,
     Role,
     SystemHealth,
     VehicleDetail,
@@ -343,6 +345,42 @@ def acknowledge(
         raise HTTPException(409, "Incident is already closed.")
     lv.publish_change(lv.org_of[row.vehicle_id], change)
     return change.incident
+
+
+# ---------------------------------------------------------------- rider app (SIMULATED)
+
+
+@router.get("/rider/{vehicle_id}")
+def rider_inbox(
+    vehicle_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> RiderInbox:
+    lv = live(request)
+    own_vehicle(lv, p, vehicle_id)
+    return RiderInbox(
+        vehicle_id=vehicle_id,
+        current=lv.rider.current.get(vehicle_id),
+        recent=lv.rider.recent(db, vehicle_id),
+        ack_timeout_s=lv.rider.ack_timeout_s,
+    )
+
+
+@router.post("/rider/alerts/{alert_id}/ack")
+def rider_acknowledge(
+    alert_id: str, request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]
+) -> RiderAlertView:
+    """The rider confirms they have stopped and moved away. Any signed-in member of the
+    vehicle's organisation can act as the rider in this SIMULATED app; API keys cannot."""
+    if p.kind == "api_key":
+        raise HTTPException(403, "API keys are read-only.")
+    lv = live(request)
+    view = lv.rider.get(db, alert_id)
+    if view is None or lv.org_of.get(view.alert.vehicle_id) != p.org_id:
+        raise HTTPException(404, "Rider alert not found.")
+    update = lv.rider.acknowledge(db, alert_id, p)
+    if update is None:
+        raise HTTPException(409, "This alert does not need (or already has) an acknowledgement.")
+    lv.publish_rider([update])
+    return update.view
 
 
 # ---------------------------------------------------------------- simulation (admin, SIMULATION ONLY)

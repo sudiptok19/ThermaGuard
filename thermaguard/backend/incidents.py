@@ -143,6 +143,46 @@ class IncidentService:
         self._save(db, inc, ev)
         return Change("incident_updated", inc, ev)
 
+    def rider_event(
+        self,
+        db: Session,
+        vehicle_id: str,
+        kind: str,
+        at,  # noqa: ANN001 - aware datetime
+        note: str | None = None,
+        actor: str | None = None,
+        actor_user_id: str | None = None,
+    ) -> Change | None:
+        """Record what happened with the rider warning on the vehicle's open incident."""
+        inc = self.open.get(vehicle_id)
+        if inc is None:
+            return None
+        upd: dict = {"last_updated_at": max(inc.last_updated_at, at)}
+        if kind == "rider_warned":
+            upd |= {"rider_status": "warned", "rider_warned_at": at, "rider_acknowledged_at": None}
+        elif kind == "rider_acknowledged":
+            upd |= {"rider_status": "acknowledged", "rider_acknowledged_at": at}
+        elif kind == "rider_unresponsive":
+            if inc.rider_status == "acknowledged":
+                return None
+            upd |= {"rider_status": "unresponsive"}
+        inc = inc.model_copy(update=upd)
+        ev = IncidentEvent(
+            event_id=new_id("EVT"),
+            incident_id=inc.incident_id,
+            vehicle_id=vehicle_id,
+            kind=kind,  # type: ignore[arg-type]
+            at=at,
+            state=inc.state,
+            score=inc.score,
+            actor=actor,
+            actor_user_id=actor_user_id,
+            note=note,
+        )
+        self.open[vehicle_id] = inc
+        self._save(db, inc, ev)
+        return Change("incident_updated", inc, ev)
+
     def acknowledge(self, db: Session, incident_id: str, p: Principal, note: str | None) -> Change | None:
         row = db.get(IncidentRow, incident_id)
         if row is None:

@@ -1,8 +1,9 @@
 """Live state, WebSocket fan-out and the decision consumer.
 
-The backend consumes `vortex_risk_decisions` and `vortex_system_health` (consumer group
-`vortex_backend`), keeps the latest state per vehicle in memory, persists decisions and incidents,
-and pushes updates to signed-in dashboards of the vehicle's organisation only.
+The backend consumes `vortex_risk_decisions`, `vortex_system_health` and
+`vortex_rider_alerts` (consumer group `vortex_backend`), keeps the latest state per vehicle in
+memory, persists decisions, incidents and rider warnings, and pushes updates
+to signed-in dashboards of the vehicle's organisation only.
 """
 
 from __future__ import annotations
@@ -19,12 +20,15 @@ from sqlalchemy.orm import sessionmaker
 
 from thermaguard.backend.db import DecisionRow, Vehicle
 from thermaguard.backend.incidents import Change, IncidentService
+from thermaguard.backend.rider import RiderService, RiderUpdate
 from thermaguard.bus import Bus
 from thermaguard.contracts import (
     AckMsg,
     HealthMsg,
     HistoryPoint,
     IncidentMsg,
+    RiderAlert,
+    RiderAlertMsg,
     RiskDecision,
     SystemHealth,
     VehicleStateMsg,
@@ -108,6 +112,7 @@ class Live:
         self.sm, self.topics = sm, topics
         self.hub = Hub()
         self.incidents = IncidentService()
+        self.rider = RiderService(self.incidents)
         self.decisions: dict[str, RiskDecision] = {}
         self.history: dict[str, deque[HistoryPoint]] = {}
         self.health: SystemHealth | None = None
@@ -120,6 +125,7 @@ class Live:
         with self.sm() as db:
             self.reload_registry(db)
             self.incidents.load_open(db)
+            self.rider.load(db)
             # warm caches from the last stored decision per vehicle
             since = utcnow() - timedelta(minutes=20)
             rows = db.scalars(
@@ -160,9 +166,12 @@ class Live:
             )
         )
         change = None
+        linked: list[RiderUpdate] = []
         if d.state_changed:
             with self.sm() as db:
                 change = self.incidents.on_decision(db, d)
+                if change is not None and change.kind == "incident_opened":
+                    linked = self.rider.link_incident(db, d.vehicle_id)
                 db.commit()
         now = utcnow()
         self.hub.broadcast(
@@ -170,6 +179,29 @@ class Live:
         )
         if change is not None:
             self.publish_change(org, change)
+        self.publish_rider(linked)
+
+    def ingest_rider_alert(self, a: RiderAlert) -> None:
+        if self.org_of.get(a.vehicle_id) is None:
+            return  # unregistered vehicle: shown to nobody
+        with self.sm() as db:
+            updates = self.rider.ingest(db, a)
+            db.commit()
+        self.publish_rider(updates)
+
+    def publish_rider(self, updates: list[RiderUpdate]) -> None:
+        now = utcnow()
+        for u in updates:
+            org = self.org_of.get(u.view.alert.vehicle_id)
+            if org is None:
+                continue
+            self.hub.broadcast(org, RiderAlertMsg(rider_alert=u.view, sent_at=now).model_dump_json())
+            if u.incident_change is not None:
+                self.publish_change(org, u.incident_change)
+
+    def check_rider_timeouts(self) -> None:
+        with self.sm() as db:
+            self.publish_rider(self.rider.check_unresponsive(db))
 
     def publish_change(self, org: str, c: Change) -> None:
         now = utcnow()
@@ -209,6 +241,9 @@ class Live:
                         type="incident_updated", incident=inc, event=None, sent_at=now
                     ).model_dump_json()
                 )
+        for vid, view in self.rider.current.items():
+            if self.org_of.get(vid) == org_id:
+                out.append(RiderAlertMsg(rider_alert=view, sent_at=now).model_dump_json())
         if self.health:
             out.append(HealthMsg(health=self.health, sent_at=now).model_dump_json())
         return out
@@ -238,17 +273,21 @@ class Live:
                 await asyncio.sleep(1)
                 try:
                     self.flush()
+                    self.check_rider_timeouts()
                 except Exception:
-                    log.exception("failed to persist decisions")
+                    log.exception("failed to persist decisions / check rider acknowledgements")
 
         task = asyncio.create_task(flusher())
         try:
             async for msg in bus.subscribe(
-                [self.topics.decisions, self.topics.health], self.topics.group("backend")
+                [self.topics.decisions, self.topics.health, self.topics.rider_alerts],
+                self.topics.group("backend"),
             ):
                 try:
                     if msg.topic == self.topics.decisions:
                         self.ingest_decision(RiskDecision.model_validate_json(msg.value))
+                    elif msg.topic == self.topics.rider_alerts:
+                        self.ingest_rider_alert(RiderAlert.model_validate_json(msg.value))
                     elif b'"probe"' not in msg.value[:40]:
                         self.ingest_health(SystemHealth.model_validate_json(msg.value))
                 except Exception:

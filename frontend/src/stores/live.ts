@@ -5,6 +5,7 @@ import type {
   HistoryPoint,
   Incident,
   IncidentEvent,
+  RiderAlertView,
   RiskDecision,
   SystemHealth,
   WsMessage,
@@ -29,10 +30,13 @@ export interface LiveState {
   alerts: AlertItem[]
   health: SystemHealth | null
   history: Record<string, HistoryPoint[]>
+  /** Latest rider warning per vehicle (SIMULATED rider app). */
+  rider: Record<string, RiderAlertView>
   apply: (msg: WsMessage) => void
   setSocket: (s: SocketStatus) => void
   setHistory: (vehicleId: string, points: HistoryPoint[]) => void
   upsertIncident: (inc: Incident) => void
+  upsertRider: (v: RiderAlertView) => void
   reset: () => void
 }
 
@@ -65,6 +69,24 @@ export function trimHistory(points: HistoryPoint[]): HistoryPoint[] {
   return i ? points.slice(i) : points
 }
 
+/** Keep the newest alert per vehicle; an update to an older (superseded) alert is ignored. */
+export function mergeRider(
+  cur: Record<string, RiderAlertView>,
+  v: RiderAlertView,
+): Record<string, RiderAlertView> {
+  const vid = v.alert.vehicle_id
+  const prev = cur[vid]
+  if (prev && prev.alert.alert_id !== v.alert.alert_id && prev.alert.created_at > v.alert.created_at) {
+    return cur
+  }
+  if (v.superseded_at && (!prev || prev.alert.alert_id === v.alert.alert_id)) {
+    const { [vid]: _drop, ...rest } = cur
+    void _drop
+    return rest
+  }
+  return { ...cur, [vid]: v }
+}
+
 const empty = {
   socket: 'idle' as SocketStatus,
   decisions: {},
@@ -72,6 +94,7 @@ const empty = {
   alerts: [],
   health: null,
   history: {},
+  rider: {},
 }
 
 export const useLive = create<LiveState>((set) => ({
@@ -80,6 +103,7 @@ export const useLive = create<LiveState>((set) => ({
   reset: () => set({ ...empty }),
   upsertIncident: (inc) =>
     set((s) => ({ incidents: { ...s.incidents, [inc.incident_id]: inc } })),
+  upsertRider: (v) => set((s) => ({ rider: mergeRider(s.rider, v) })),
   setHistory: (vehicleId, points) =>
     set((s) => {
       const live = s.history[vehicleId] ?? []
@@ -119,6 +143,8 @@ export const useLive = create<LiveState>((set) => ({
         }
         case 'system_health':
           return { health: msg.health }
+        case 'rider_alert':
+          return { rider: mergeRider(s.rider, msg.rider_alert) }
       }
     }),
 }))

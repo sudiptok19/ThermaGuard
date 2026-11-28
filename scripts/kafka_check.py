@@ -37,7 +37,7 @@ async def engine_members(k, group: str) -> list[str]:
         await admin.close()
 
 
-async def main(roundtrip: bool, create: bool = False, engine: bool = False) -> int:
+async def main(roundtrip: bool, create: bool = False, engine: bool = False, notifier: bool = False) -> int:
     try:
         s = load_settings()
     except ValueError as e:
@@ -114,6 +114,13 @@ async def main(roundtrip: bool, create: bool = False, engine: bool = False) -> i
         else:
             fail("risk engine not connected: deploy it in Condense Pipelines, or use --local-engine")
             return 3
+    if notifier:
+        hosts = await engine_members(k, s.topics.group("rider_notifier"))
+        if hosts:
+            ok(f"rider notifier connected ({len(hosts)} consumer(s): {', '.join(hosts)})")
+        else:
+            fail("rider notifier not connected: deploy it in Condense (SERVICE=notifier)")
+            return 3
     print("Condense Kafka check: PASS")
     return 0
 
@@ -123,5 +130,6 @@ if __name__ == "__main__":
     ap.add_argument("--roundtrip", action="store_true")
     ap.add_argument("--create-topics", action="store_true", help="create missing vortex_ topics")
     ap.add_argument("--engine", action="store_true", help="check the risk engine's consumer group")
+    ap.add_argument("--notifier", action="store_true", help="check the rider notifier's consumer group")
     a = ap.parse_args()
-    sys.exit(asyncio.run(main(a.roundtrip, a.create_topics, a.engine)))
+    sys.exit(asyncio.run(main(a.roundtrip, a.create_topics, a.engine, a.notifier)))

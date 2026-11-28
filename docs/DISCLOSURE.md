@@ -9,6 +9,7 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
 - It contains **no backend logic**: no risk scoring, no stream processing, no persistence. It calls the HTTP/WebSocket contract in `frontend/README.md` and hides features a backend doesn't provide.
 - Changes made to it during the event (built in the window, listed with their commits):
   - 28 Nov: **pack-cell indicator** in the fleet table (`frontend/src/components/fleet/PackCells.tsx`, `frontend/src/lib/pack.ts`, a "Pack" column in `FleetTable.tsx`, tests in `pack.test.tsx`). It is a tiny battery with one cell per cell group, coloured from the risk engine's published state and localization: green when healthy, the alert colour on the affected group, grey when data is missing. Commit: see `git log -- frontend/src/lib/pack.ts`.
+  - 28 Nov: **simulated rider app and rider status** (`docs/DECISIONS.md` D-18). New: `frontend/src/pages/RiderPage.tsx` (route `/rider/:vehicleId`), `frontend/src/components/RiderStatus.tsx`, `frontend/src/lib/rider.ts` with tests in `rider.test.ts`. Changed: rider types in `types/contracts.ts`, a `rider` slice in `stores/live.ts`, two calls in `api/endpoints.ts`, a "rider unresponsive" toast in `hooks/useLiveSocket.ts`, rider lines in `AlertsPanel.tsx` and `VehiclePage.tsx`, event labels in `IncidentTimeline.tsx`, and the route in `router.tsx`. Commit: see `git log -- frontend/src/pages/RiderPage.tsx`.
 
 ## 2. Built during the event window
 

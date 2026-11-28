@@ -6,13 +6,15 @@ All data is **synthetic** and all thresholds are **illustrative**.
 
 ```
 simulator ──► vortex_telemetry_raw ──► risk processor ──► vortex_risk_decisions ──► backend ──► dashboard
-                                          ├─► vortex_telemetry_rejected  (invalid packets + reasons)
-                                          └─► vortex_system_health       (rates, lag, alert latency)
+                                          ├─► vortex_telemetry_rejected      │              ▲   └──► rider app
+                                          └─► vortex_system_health           ▼              │        (simulated)
+                                                                      rider notifier ──► vortex_rider_alerts
 ```
 
 - **Simulator** (`thermaguard/simulator`): per-cell-group heat model, 8 scenarios (cell imbalance, post-charge heating, sensor dropout, recovery …), fault intensity ×0.25–×3.
 - **Risk processor**, deployed **inside Condense** as the Transform `thermaguard-risk-engine` (`Dockerfile`, see `docs/DECISIONS.md` D-17) (`thermaguard/processor`, pure engine in `thermaguard/engine`): event-time features, persistence-gated rules with points, hysteresis state machine (Normal / Watch / Critical / Sensor fault / Recovering), group localization, plain-language explanation and advisory action.
-- **Backend** (`thermaguard/backend`): FastAPI, incidents with audit trail, sign-in, roles, organisation scoping, API keys, WebSocket live feed.
+- **Rider notifier** (`thermaguard/notifier`, same image with `SERVICE=notifier`): turns state changes into rider warnings. Critical → a full-screen warning the rider must acknowledge; Watch → a quiet advisory; plus "monitoring unavailable" and "cleared" notices (D-18).
+- **Backend** (`thermaguard/backend`): FastAPI, incidents with audit trail, rider-warning delivery and "rider unresponsive" escalation after 60 s, sign-in, roles, organisation scoping, API keys, WebSocket live feed.
 - **Dashboard** (`frontend/`): pre-built before the event and disclosed (`docs/DISCLOSURE.md`).
 
 ## Run
@@ -27,6 +29,11 @@ cp .env.example .env              # then fill in your Condense credentials (neve
 Open http://localhost:5173 and sign in with an account from `data/demo_credentials.md` (generated on first run, git-ignored).
 
 In `condense` mode the risk engine runs **inside Condense** (Pipelines → Transform `thermaguard-risk-engine`); the launcher checks that it is connected (`kafka_check --engine`). Use `--local-engine` to run one on this machine instead.
+The rider notifier is used from Condense when it is connected (`kafka_check --notifier`); otherwise the launcher starts one locally.
+
+**Simulated rider app:** open http://localhost:5173/rider/EV-002 (signed in) next to the dashboard. When EV-002 turns Critical, the phone screen turns red with what to do; "I have stopped and moved away" acknowledges it. Without an acknowledgement for 60 s, the operator gets a "rider unresponsive" alert. Every step is on the incident timeline.
+
+**Deploying the rider notifier in Condense:** create the topic `vortex_rider_alerts` in the sandbox UI, publish a new version of the Transform from `main`, and deploy it a second time with the same `KAFKA_*` variables plus `SERVICE=notifier`. The running risk engine deployment needs no change (`SERVICE` defaults to `processor`).
 
 ### Recording the demo
 

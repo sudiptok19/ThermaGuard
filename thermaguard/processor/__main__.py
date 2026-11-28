@@ -8,34 +8,16 @@ small JSON status at /healthz.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import os
 import sys
 
 from thermaguard.bus import make_bus
+from thermaguard.healthz import serve_health
 from thermaguard.processor.service import Processor, load_thresholds
 from thermaguard.settings import load_settings
 
 log = logging.getLogger("thermaguard.processor")
-
-
-async def serve_health(proc: Processor, port: int) -> asyncio.Server:
-    """Minimal HTTP status endpoint (no extra dependencies)."""
-
-    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        with contextlib.suppress(Exception):
-            await reader.readline()
-            body = proc.health().model_dump_json().encode()
-            writer.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
-                + body
-            )
-            await writer.drain()
-        writer.close()
-
-    return await asyncio.start_server(handle, "0.0.0.0", port)
 
 
 async def main() -> None:
@@ -58,7 +40,7 @@ async def main() -> None:
         log.info("restored last state of %d vehicles (%s)", len(restored), ", ".join(alerts) or "no alerts")
     health = None
     if port := os.environ.get("HEALTH_PORT"):
-        health = await serve_health(proc, int(port))
+        health = await serve_health(lambda: proc.health().model_dump_json().encode(), int(port))
     log.info(
         "risk processor: %s -> %s (%s mode) · ILLUSTRATIVE thresholds",
         settings.topics.telemetry,

@@ -125,6 +125,12 @@ export type IncidentEventKind =
   | 'closed'
   | 'acknowledged'
   | 'sensor_fault'
+  | 'rider_warned'
+  | 'rider_acknowledged'
+  | 'rider_unresponsive'
+
+export type RiderStatus = 'warned' | 'acknowledged' | 'unresponsive'
+export type RiderAlertLevel = 'critical' | 'advisory' | 'monitoring_unavailable' | 'cleared'
 
 export interface Incident {
   incident_id: string
@@ -145,6 +151,10 @@ export interface Incident {
   acknowledged_at: UtcString | null
   closed_at: UtcString | null
   source_event_sequence: number | null
+  // Rider warning (SIMULATED rider app)
+  rider_status?: RiderStatus | null
+  rider_warned_at?: UtcString | null
+  rider_acknowledged_at?: UtcString | null
   synthetic: boolean
 }
 
@@ -159,6 +169,42 @@ export interface IncidentEvent {
   actor: string | null
   actor_user_id: string | null
   note: string | null
+}
+
+// ---- rider warnings (SIMULATED rider app) ----
+
+export interface RiderAlert {
+  alert_id: string
+  vehicle_id: string
+  level: RiderAlertLevel
+  title: string
+  message: string
+  steps: string[]
+  requires_ack: boolean
+  risk_state: RiskState
+  risk_score: number
+  group_id: string | null
+  decision_created_at: UtcString
+  created_at: UtcString
+  simulated: boolean
+  synthetic: boolean
+}
+
+export interface RiderAlertView {
+  alert: RiderAlert
+  delivered_at: UtcString
+  acknowledged_at: UtcString | null
+  acknowledged_by: string | null
+  unresponsive_at: UtcString | null
+  superseded_at: UtcString | null
+  incident_id: string | null
+}
+
+export interface RiderInbox {
+  vehicle_id: string
+  current: RiderAlertView | null
+  recent: RiderAlertView[]
+  ack_timeout_s: number
 }
 
 export interface AcknowledgementRequest {
@@ -189,6 +235,7 @@ export type WsMessage =
     }
   | { type: 'ack'; incident: Incident; event: IncidentEvent; sent_at: UtcString }
   | { type: 'system_health'; health: SystemHealth; sent_at: UtcString }
+  | { type: 'rider_alert'; rider_alert: RiderAlertView; sent_at: UtcString }
 
 // ---- REST read models (contracts/views.py) ----
 

@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { CheckCheck } from 'lucide-react'
+import { RiderStatus } from '@/components/RiderStatus'
 import { StateBadge } from '@/components/StateBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives'
 import { ACTION_LABEL, STATE_META, clock } from '@/lib/format'
+import { EVENT_LABEL } from '@/lib/rider'
 import { hasRole, useAuth } from '@/stores/auth'
 import { useCapabilities } from '@/stores/capabilities'
 import { useLive } from '@/stores/live'
@@ -58,6 +60,7 @@ export function AlertsPanel() {
             <p className="mt-0.5 text-xs text-muted-foreground">
               Peak {STATE_META[inc.peak_state].label} · score {inc.peak_score}
             </p>
+            <RiderStatus incident={inc} className="mt-1" />
             <div className="mt-2">
               {inc.acknowledged_by ? (
                 <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -86,7 +89,7 @@ export function AlertsPanel() {
                   <span className="tabular text-xs text-muted-foreground">{clock(a.at)}</span>
                   <span className="font-medium">{a.incident.vehicle_id}</span>
                   <span className="text-muted-foreground">
-                    {a.event.kind.replace('_', ' ')}
+                    {EVENT_LABEL[a.event.kind] ?? a.event.kind}
                     {a.event.state && ` → ${STATE_META[a.event.state].label}`}
                     {a.event.actor && ` by ${a.event.actor}`}
                   </span>

@@ -8,7 +8,7 @@ import type { WsMessage } from '@/types/contracts'
 
 const WS_UNAUTHORIZED = 4401
 
-export function useLiveSocket() {
+export function useLiveSocket({ toasts = true }: { toasts?: boolean } = {}) {
   const authenticated = useAuth((s) => s.status === 'authenticated' && !s.me?.must_change_password)
 
   useEffect(() => {
@@ -32,6 +32,16 @@ export function useLiveSocket() {
           const msg = JSON.parse(ev.data) as WsMessage
           const before = msg.type === 'vehicle_state' ? useLive.getState().decisions[msg.decision.vehicle_id] : null
           apply(msg)
+          if (!toasts) return
+          if (
+            (msg.type === 'incident_updated' || msg.type === 'ack') &&
+            msg.event?.kind === 'rider_unresponsive'
+          ) {
+            toast.error(`Rider unresponsive: ${msg.incident.vehicle_id}`, {
+              description: 'The Critical warning was not acknowledged in time. Contact the rider.',
+              duration: 15_000,
+            })
+          }
           if (
             msg.type === 'vehicle_state' &&
             msg.decision.state_changed &&
@@ -68,5 +78,5 @@ export function useLiveSocket() {
       ws?.close()
       reset()
     }
-  }, [authenticated])
+  }, [authenticated, toasts])
 }

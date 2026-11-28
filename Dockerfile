@@ -1,5 +1,7 @@
-# ThermaGuard risk processor: runs as a Condense Application (Custom Transform).
-# Reads vortex_telemetry_raw, publishes vortex_risk_decisions / _rejected / _system_health.
+# ThermaGuard services, each run as a Condense Application (Custom Transform) from this image:
+#   SERVICE=processor (default)  risk engine: vortex_telemetry_raw -> vortex_risk_decisions
+#                                (+ _telemetry_rejected / _system_health)
+#   SERVICE=notifier             rider notifier: vortex_risk_decisions -> vortex_rider_alerts
 # Kafka settings come from the platform's environment variables (never baked into the image).
 FROM python:3.12-slim
 
@@ -26,4 +28,4 @@ USER app
 
 EXPOSE 8080
 
-CMD ["python", "-m", "thermaguard.processor"]
+CMD ["python", "-m", "thermaguard"]

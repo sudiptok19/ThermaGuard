@@ -136,6 +136,16 @@ class IncidentEventRow(Base):
     payload: Mapped[str] = mapped_column(Text)
 
 
+class RiderAlertRow(Base):
+    """Rider warnings (SIMULATED rider app) and what happened after delivery."""
+
+    __tablename__ = "rider_alerts"
+    alert_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    vehicle_id: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    payload: Mapped[str] = mapped_column(Text)  # RiderAlertView JSON
+
+
 def database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if url:
