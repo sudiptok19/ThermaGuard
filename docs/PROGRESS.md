@@ -7,10 +7,12 @@
 | 2 | Risk processor → `vortex_risk_decisions` | ✅ engine + service; 47 tests total. Imbalance ×1: Watch 96 s → Critical 238 s (G4); post-charge ×1: Watch 150 s → Critical 322 s (G3) |
 | 3 | Backend storage, incidents, auth, API, live feed | ✅ 57 tests; verified live with the dashboard in local mode: EV-002 imbalance ×2 → Watch (G4, 45) → Critical (G4, 75), incident audit trail |
 | 4 | Sign-in and organisation scoping | ✅ merged into phase 3 (every endpoint needs auth from day one) |
-| 5 | End-to-end demo and docs | 🟡 `scripts/run.sh` (condense | local) + README done; Condense run pending `.env` + topics |
+| 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); still to do: risk engine as a Condense Application, pitch video |
 
 ## Log
 - **28 Nov ~01:10–12:15 IST:** Condense broker rejects the Kafka login (`SaslAuthenticationFailed`, SCRAM-SHA-512) for both aiokafka and librdkafka, although the web console accepts the same credentials. Reported to the organisers.
 - **28 Nov ~12:15 IST:** full pipeline verified over a local Condense-like Kafka (D-12): Watch → Critical on G4, rejects with reasons, lag ~31 ms, alert latency p50 31 ms.
 - **28 Nov ~12:40 IST:** after the organisers reset the Kafka password, SCRAM login to Condense works. Creating topics from the client is not permitted (TOPIC_AUTHORIZATION_FAILED); topics were created in the sandbox UI, but produce/describe on all `vortex_` topics still fails with TOPIC_AUTHORIZATION_FAILED although the UI lists prefixed ALLOW ALL ACLs. Reported to the organisers (ACLs not applied to `User:vortex` on the broker).
+- **28 Nov ~13:45 IST:** root cause of the "authorization" errors: the `vortex_` topics did not exist yet, and our ACLs have no CREATE, so Kafka's automatic topic creation was refused as TOPIC_AUTHORIZATION_FAILED. After the 4 topics were created in the sandbox UI, produce/consume works.
+- **28 Nov 13:48 IST: full pipeline live on Condense Kafka.** Simulator, processor and backend all authenticate as `vortex` (SCRAM-SHA-512); 7 events/s through `vortex_telemetry_raw` → `vortex_risk_decisions`; stream lag ~70 ms. EV-002 cell imbalance ×2: Watch 08:20:30Z → Critical 08:21:47Z on G4 (score 75), visible in the dashboard; alert latency p50 70 ms / p95 77 ms; 0 rejected.
 

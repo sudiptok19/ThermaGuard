@@ -59,3 +59,7 @@ This also showed that the Condense login failure (`SaslAuthenticationFailed`) is
 ### D-13 · Credential leak in commit 5c6c382, and the guards against a repeat
 On 28 Nov, commit `5c6c382` (pushed 12:14 IST, public repo) included `.env.example` with the Condense Kafka username and the then-current password filled in. The template had been edited locally, and the commit used `git add -A` without reviewing changes to tracked files. The organisers had already rotated the Kafka password before it was found at ~13:25. The template was restored blank in the next commit.
 Guards: `tests/test_repo_hygiene.py` fails if `.env.example` has a username/password value or if any `.env*` / `data/` / credentials file is tracked. Commits now stage files by name and review `git diff --cached` first; `git add -A` is no longer used.
+
+### D-14 · Topics are created in the Condense sandbox UI
+Our Kafka identity has READ/WRITE/DESCRIBE on `vortex_` topics and ALL on `vortex_` groups, but no CREATE. So topics are created in the sandbox UI, and `kafka_check --create-topics` reports the refusal honestly. A write to a missing topic surfaces as `TOPIC_AUTHORIZATION_FAILED`, because Kafka attempts auto-creation. The UI created them with 2 partitions, replication 1 and 30 min retention, which is fine for a live stream: ordering is per vehicle key and history lives in the backend.
+
