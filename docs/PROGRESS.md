@@ -8,3 +8,8 @@
 | 3 | Backend storage, incidents, auth, API, live feed | ✅ 57 tests; verified live with the dashboard in local mode: EV-002 imbalance ×2 → Watch (G4, 45) → Critical (G4, 75), incident audit trail |
 | 4 | Sign-in and organisation scoping | ✅ merged into phase 3 (every endpoint needs auth from day one) |
 | 5 | End-to-end demo and docs | 🟡 `scripts/run.sh` (condense | local) + README done; Condense run pending `.env` + topics |
+
+## Log
+- **28 Nov ~01:10–12:15 IST:** Condense broker rejects the Kafka login (`SaslAuthenticationFailed`, SCRAM-SHA-512) for both aiokafka and librdkafka, although the web console accepts the same credentials. Reported to the organisers.
+- **28 Nov ~12:15 IST:** full pipeline verified over a local Condense-like Kafka (D-12): Watch → Critical on G4, rejects with reasons, lag ~31 ms, alert latency p50 31 ms.
+

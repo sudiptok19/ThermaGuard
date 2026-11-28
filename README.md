@@ -33,6 +33,8 @@ Then use the simulation bar as admin, e.g. EV-002 → Cell-group imbalance ×2 �
 uv run pytest                                      # tests
 uv run ruff check . && uv run ruff format --check .
 uv run python -m scripts.kafka_check --roundtrip  # Condense connection check (non-secret output)
+./scripts/local_kafka.sh start && eval "$(./scripts/local_kafka.sh env)" && ./scripts/run.sh condense
+                                                   # same pipeline over a local Condense-like broker
 ```
 
 Docs: `docs/DECISIONS.md` (why things are built this way) · `docs/PROGRESS.md` · `docs/DISCLOSURE.md` · `frontend/README.md` (API contract).

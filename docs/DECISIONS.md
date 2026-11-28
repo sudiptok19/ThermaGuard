@@ -50,3 +50,8 @@ FastAPI consumes `vortex_risk_decisions` and `vortex_system_health` with consume
 
 ### D-11 · Local all-in-one mode
 Without Kafka settings (or with `STREAM_MODE=local`), the backend runs the simulator and processor in-process on the in-memory bus. The same code paths run offline, and the dashboard reports `stream_mode: local`. With Condense, they run as separate processes over Kafka.
+
+### D-12 · A local Condense-like broker for testing the Kafka path
+`scripts/local_kafka.sh` runs the official `apache/kafka:3.9.0` image with the same listener setup as the Condense sandbox: SASL_PLAINTEXT, with SCRAM-SHA-512 as the only mechanism (checked with the same handshake probe), plus the four `vortex_` topics. It uses its own generated test user (`data/local_kafka.env`, git-ignored), never the Condense login, and points ThermaGuard at it through environment variables, which take priority over `.env`.
+Result on 28 Nov: the connection check passed. Through three separate processes, an EV-002 imbalance ×2 went Watch → Critical (G4). Malformed packets landed on `vortex_telemetry_rejected` with reasons. Stream lag was about 31 ms and alert latency p50 31 ms / p95 34 ms at 7 events/s.
+This also showed that the Condense login failure (`SaslAuthenticationFailed`) is a credentials problem, not a client problem: the same client authenticates fine against an identically configured broker, and a second client (librdkafka) gets the same rejection from Condense.
