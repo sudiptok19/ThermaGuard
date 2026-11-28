@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
-# One-command demo.  ./scripts/run.sh condense   (Condense Kafka, needs .env)
-#                    ./scripts/run.sh local      (offline: everything in one process)
+# One-command demo.
+#   ./scripts/run.sh condense [--fresh] [--local-engine]
+#       Condense Kafka (needs .env). The risk engine runs INSIDE Condense (Pipelines → Transform
+#       "thermaguard-risk-engine"); --local-engine runs one on this machine instead.
+#   ./scripts/run.sh local [--fresh]      offline: everything in one process, no Kafka
+#   --fresh   archive the demo database (data/archive/) and start clean, with new demo logins
 # Ports: BACKEND_PORT (default 8000), UI_PORT (5173), SIM_PORT (8100). Ctrl-C stops everything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-MODE="${1:-condense}"
+MODE="condense"
+FRESH=0
+LOCAL_ENGINE=0
+for arg in "$@"; do
+  case "${arg}" in
+    condense|local) MODE="${arg}" ;;
+    --fresh) FRESH=1 ;;
+    --local-engine) LOCAL_ENGINE=1 ;;
+    *) echo "usage: $0 [condense|local] [--fresh] [--local-engine]" >&2; exit 2 ;;
+  esac
+done
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 UI_PORT="${UI_PORT:-5173}"
 SIM_PORT="${SIM_PORT:-8100}"
@@ -41,22 +55,34 @@ wait_http() {  # url name seconds
 
 [ -d frontend/node_modules ] || (cd frontend && npm ci --no-audit --no-fund >/dev/null)
 
+if [ "${FRESH}" = 1 ]; then
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  mkdir -p data/archive
+  for f in data/thermaguard.db data/thermaguard.db-wal data/thermaguard.db-shm data/demo_credentials.md; do
+    [ -e "${f}" ] && mv "${f}" "data/archive/$(basename "${f}").${stamp}"
+  done
+  say "fresh start: previous demo data archived in data/archive/ (new demo logins will be generated)"
+fi
+
 if [ "${MODE}" = "condense" ]; then
   say "checking the Condense Kafka connection…"
   uv run python -m scripts.kafka_check
   say "simulator → vortex_telemetry_raw (SYNTHETIC data)"
   uv run python -m thermaguard.simulator --vehicles 7 --control-port "${SIM_PORT}" >"${LOGS}/simulator.log" 2>&1 &
   PIDS+=($!)
-  say "risk processor → vortex_risk_decisions"
-  uv run python -m thermaguard.processor >"${LOGS}/processor.log" 2>&1 &
-  PIDS+=($!)
+  if [ "${LOCAL_ENGINE}" = 1 ]; then
+    say "risk engine on this machine → vortex_risk_decisions (--local-engine)"
+    uv run python -m thermaguard.processor >"${LOGS}/processor.log" 2>&1 &
+    PIDS+=($!)
+  else
+    say "risk engine: hosted in Condense (Pipelines → thermaguard-risk-engine)"
+    uv run python -m scripts.kafka_check --engine | tail -2 \
+      || say "WARNING: no risk engine connected; decisions will not flow until it runs (or use --local-engine)"
+  fi
   export SIM_CONTROL_URL="http://127.0.0.1:${SIM_PORT}"
 elif [ "${MODE}" = "local" ]; then
   export STREAM_MODE=local
   say "local mode: simulator + processor run inside the backend (no Kafka)"
-else
-  echo "usage: $0 [condense|local]" >&2
-  exit 2
 fi
 
 say "backend on :${BACKEND_PORT}"

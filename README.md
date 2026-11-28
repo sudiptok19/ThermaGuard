@@ -25,6 +25,23 @@ cp .env.example .env              # then fill in your Condense credentials (neve
 ```
 
 Open http://localhost:5173 and sign in with an account from `data/demo_credentials.md` (generated on first run, git-ignored).
+
+In `condense` mode the risk engine runs **inside Condense** (Pipelines → Transform `thermaguard-risk-engine`); the launcher checks that it is connected (`kafka_check --engine`). Use `--local-engine` to run one on this machine instead.
+
+### Recording the demo
+
+```bash
+./scripts/run.sh condense --fresh                 # clean incident list, new demo logins
+uv run python -m scripts.demo_story --recover-after 300   # in a second terminal (~9 min)
+```
+
+`demo_story` resets the fleet, waits until every vehicle is Normal, then plays a timed story with live narration:
+- EV-002 **cell-group imbalance** → Watch → Critical, localized to G4.
+- EV-003 **post-charge heating** while parked → idle heating → Watch → Critical, localized to G3.
+- EV-005 **sensor dropout** → Sensor fault / Unknown, never Normal.
+- Optionally, **recovery** → Recovering → Normal. Critical holds until the evidence clears.
+
+`--reset` only restores the healthy baselines.
 Then use the simulation bar as admin, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical (G4) in about 2½ min.
 
 ## Develop

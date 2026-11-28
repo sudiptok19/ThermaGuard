@@ -26,7 +26,18 @@ def fail(msg: str) -> None:
     print(f"  ✘ {msg}")
 
 
-async def main(roundtrip: bool, create: bool = False) -> int:
+async def engine_members(k, group: str) -> list[str]:
+    """Hosts of the consumers in the risk engine's group (empty = engine not connected)."""
+    admin = AIOKafkaAdminClient(client_id="vortex_check", **k.client_kwargs())
+    await admin.start()
+    try:
+        g = (await admin.describe_consumer_groups([group]))[0].groups[0]
+        return [m[2].lstrip("/") for m in g[5]]
+    finally:
+        await admin.close()
+
+
+async def main(roundtrip: bool, create: bool = False, engine: bool = False) -> int:
     try:
         s = load_settings()
     except ValueError as e:
@@ -96,6 +107,13 @@ async def main(roundtrip: bool, create: bool = False) -> int:
         else:
             fail("round trip read back a different message")
             return 1
+    if engine:
+        hosts = await engine_members(k, s.topics.group("risk_engine"))
+        if hosts:
+            ok(f"risk engine connected ({len(hosts)} consumer(s): {', '.join(hosts)})")
+        else:
+            fail("risk engine not connected: deploy it in Condense Pipelines, or use --local-engine")
+            return 3
     print("Condense Kafka check: PASS")
     return 0
 
@@ -104,5 +122,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--roundtrip", action="store_true")
     ap.add_argument("--create-topics", action="store_true", help="create missing vortex_ topics")
+    ap.add_argument("--engine", action="store_true", help="check the risk engine's consumer group")
     a = ap.parse_args()
-    sys.exit(asyncio.run(main(a.roundtrip, a.create_topics)))
+    sys.exit(asyncio.run(main(a.roundtrip, a.create_topics, a.engine)))
