@@ -23,7 +23,7 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
 
 - **Claude Code (Anthropic, Claude Opus 5.5)** was used for code generation, tests and documentation, before the event (frontend) and during it (backend/pipeline). Team members ‹names› directed, reviewed and tested all of the work.
 - No other teams' code or personal data was given to any AI tool. Event credentials are kept in a git-ignored `.env`.
-- Incident: on 28 Nov 2026 (~00:35 IST) a Condense username and password were pasted into the AI chat (again at ~01:15 IST, and visible in a screenshot at ~12:20 IST). The assistant did not use, store or commit them. The password was not changed.
+- Incident: on 28 Nov 2026 (~00:35 IST) a Condense username and password were pasted into the AI chat (again at ~01:15 IST, and visible in a screenshot at ~12:20 IST). The assistant did not use or store them. Separately, commit `5c6c382` (pushed 12:14 IST) accidentally included the then-current Kafka username and password in `.env.example`; that password had already been rotated by the organisers when this was found (~13:25 IST), and the template was restored blank (see `docs/DECISIONS.md` D-13). The password was not changed.
 
 ## 5. Safety framing
 
