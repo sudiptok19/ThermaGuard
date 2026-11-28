@@ -11,7 +11,7 @@ simulator ──► vortex_telemetry_raw ──► risk processor ──► vort
 ```
 
 - **Simulator** (`thermaguard/simulator`): per-cell-group heat model, 8 scenarios (cell imbalance, post-charge heating, sensor dropout, recovery …), fault intensity ×0.25–×3.
-- **Risk processor** (`thermaguard/processor`, pure engine in `thermaguard/engine`): event-time features, persistence-gated rules with points, hysteresis state machine (Normal / Watch / Critical / Sensor fault / Recovering), group localization, plain-language explanation and advisory action.
+- **Risk processor**, deployed **inside Condense** as the Transform `thermaguard-risk-engine` (`Dockerfile`, see `docs/DECISIONS.md` D-17) (`thermaguard/processor`, pure engine in `thermaguard/engine`): event-time features, persistence-gated rules with points, hysteresis state machine (Normal / Watch / Critical / Sensor fault / Recovering), group localization, plain-language explanation and advisory action.
 - **Backend** (`thermaguard/backend`): FastAPI, incidents with audit trail, sign-in, roles, organisation scoping, API keys, WebSocket live feed.
 - **Dashboard** (`frontend/`): pre-built before the event and disclosed (`docs/DISCLOSURE.md`).
 

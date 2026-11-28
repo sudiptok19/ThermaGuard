@@ -7,7 +7,7 @@
 | 2 | Risk processor → `vortex_risk_decisions` | ✅ engine + service; 47 tests total. Imbalance ×1: Watch 96 s → Critical 238 s (G4); post-charge ×1: Watch 150 s → Critical 322 s (G3) |
 | 3 | Backend storage, incidents, auth, API, live feed | ✅ 57 tests; verified live with the dashboard in local mode: EV-002 imbalance ×2 → Watch (G4, 45) → Critical (G4, 75), incident audit trail |
 | 4 | Sign-in and organisation scoping | ✅ merged into phase 3 (every endpoint needs auth from day one) |
-| 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); still to do: risk engine as a Condense Application, pitch video |
+| 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); **risk engine deployed inside Condense** (Transform v1.0.2, D-17); still to do: pitch video, submission |
 
 ## Log
 - **28 Nov ~01:10–12:15 IST:** Condense broker rejects the Kafka login (`SaslAuthenticationFailed`, SCRAM-SHA-512) for both aiokafka and librdkafka, although the web console accepts the same credentials. Reported to the organisers.
@@ -16,4 +16,5 @@
 - **28 Nov ~13:45 IST:** root cause of the "authorization" errors: the `vortex_` topics did not exist yet, and our ACLs have no CREATE, so Kafka's automatic topic creation was refused as TOPIC_AUTHORIZATION_FAILED. After the 4 topics were created in the sandbox UI, produce/consume works.
 - **28 Nov 13:48 IST: full pipeline live on Condense Kafka.** Simulator, processor and backend all authenticate as `vortex` (SCRAM-SHA-512); 7 events/s through `vortex_telemetry_raw` → `vortex_risk_decisions`; stream lag ~70 ms. EV-002 cell imbalance ×2: Watch 08:20:30Z → Critical 08:21:47Z on G4 (score 75), visible in the dashboard; alert latency p50 70 ms / p95 77 ms; 0 rejected.
 - **28 Nov ~14:00 IST:** risk processor packaged as a container (D-15), running against Condense Kafka; restart bug found and fixed (D-16), verified across a live restart.
+- **28 Nov ~15:05 IST: risk engine running inside Condense** (Transform `thermaguard-risk-engine` v1.0.2). End-to-end through Condense: EV-002 Watch 09:35:56Z → Critical 09:37:08Z on G4; alert latency p50 185 ms / p95 374 ms; 7 events/s, 0 rejected (D-17).
 

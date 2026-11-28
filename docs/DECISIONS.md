@@ -70,3 +70,13 @@ The `Dockerfile` builds only the processor: Python 3.12 slim, hash-pinned depend
 ### D-16 · A restart never lowers an alert
 That test showed that a fresh processor forgot EV-002's Critical state. During warm-up it rated the vehicle Normal and the backend closed the open incident. Deployments restart processes, so this is a safety bug.
 Fix: on start-up the processor reads the tail of `vortex_risk_decisions` (read-only, no consumer group, about 2 s) and restores each vehicle's last Watch / Critical / Recovering state. While a restored vehicle re-collects data, its state and score are kept, with the explanation "processor restarted: re-evaluating …". After that, normal hysteresis continues from the restored state, so Critical still needs 60 s of clear evidence before Recovering. Verified on Condense: across a restart, EV-002 stayed Critical with its incident open.
+
+### D-17 · The risk engine runs as a Condense Application (Transform)
+The processor is published in Condense Core (`app.condense.io`, workspace Vortex) as the Transform `thermaguard-risk-engine`, built by Condense from this repo's `main` branch (`Dockerfile`), and deployed in Pipelines as "ThermaGuard risk engine v2" (v1.0.2, 1 replica, 200m CPU, 256 MiB).
+- **Configuration** comes from the app's env variables: the six `KAFKA_*` settings, with the password entered at deploy time and never in Git or in a default value.
+- **Lessons from the deployment:**
+  - Condense's builder has no PyPI access, so dependencies are vendored (`wheels/`).
+  - Env-variable definitions live in the editor workspace, which can restart and lose them, so re-check `CONFIGURED ENVs` and use Download/Upload JSON before publishing.
+  - Publishing an existing name needs a new version.
+  - A missing variable makes the image exit at once (`REQUIRE_KAFKA=1`), which shows as Error with empty logs.
+- **Verified 28 Nov 09:35 UTC:** consumer group `vortex_risk_engine` Stable with one member from Condense's internal network (10.224.x.x). 7 events/s, 0 rejected. EV-002 imbalance ×2: Watch 09:35:56Z → Critical 09:37:08Z on G4. Alert latency p50 185 ms / p95 374 ms. The simulator, backend and dashboard run outside Condense and use only its Kafka topics.
