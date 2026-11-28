@@ -7,7 +7,8 @@ Rulebook v1.1: the backend and pipeline are built in the 48 h window (Sat 28 Nov
 - `frontend/` was built **before** the event window. Its files were last modified on 24 Nov 2026. It was imported unchanged as this repository's **first commit** on 28 Nov 2026 (00:3x IST).
 - Stack: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui-style components (Radix), TanStack Query/Table, Zustand, Recharts, MSW (offline demo only).
 - It contains **no backend logic**: no risk scoring, no stream processing, no persistence. It calls the HTTP/WebSocket contract in `frontend/README.md` and hides features a backend doesn't provide.
-- Changes made to it during the event are listed here with commit hashes: ‹none yet›.
+- Changes made to it during the event (built in the window, listed with their commits):
+  - 28 Nov: **pack-cell indicator** in the fleet table (`frontend/src/components/fleet/PackCells.tsx`, `frontend/src/lib/pack.ts`, a "Pack" column in `FleetTable.tsx`, tests in `pack.test.tsx`). It is a tiny battery with one cell per cell group, coloured from the risk engine's published state and localization: green when healthy, the alert colour on the affected group, grey when data is missing. Commit: see `git log -- frontend/src/lib/pack.ts`.
 
 ## 2. Built during the event window
 

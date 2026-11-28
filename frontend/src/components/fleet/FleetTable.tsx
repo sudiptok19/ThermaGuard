@@ -4,6 +4,7 @@ import { CheckCheck } from 'lucide-react'
 import { DataTable } from '@/components/DataTable'
 import { columnHelper } from '@/lib/table'
 import { StateBadge } from '@/components/StateBadge'
+import { PackCells } from '@/components/fleet/PackCells'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives'
 import { fleetRows, type FleetRow } from '@/lib/fleetRows'
 import { age, num, signed } from '@/lib/format'
@@ -31,6 +32,11 @@ const columns = h.columns([
       </span>
     ),
     sortFn: 'alphanumeric',
+  }),
+  h.display({
+    id: 'pack',
+    header: 'Pack',
+    cell: (c) => <PackCells decision={c.row.original.decision} />,
   }),
   h.accessor((r) => r.decision.risk_score, { id: 'score', header: 'Score', meta: { align: 'right' }, sortFn: 'basic' }),
   h.accessor((r) => r.decision.features?.max_cell_temp_c ?? null, {
