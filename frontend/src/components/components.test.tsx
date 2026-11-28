@@ -86,3 +86,18 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('invalid e-mail or password')
   })
 })
+
+describe('chart y-range', () => {
+  it('keeps a minimum span so sensor noise is not stretched over the whole chart', async () => {
+    const { spanDomain } = await import('./TimeSeriesChart')
+    const [lo, hi] = spanDomain([29.95, 30.0, 30.05], 10)!
+    expect(hi - lo).toBeGreaterThanOrEqual(10)
+    expect(lo).toBeLessThan(30)
+    expect(hi).toBeGreaterThan(30)
+    // a real rise wider than the minimum is shown in full
+    const [a, b] = spanDomain([30, 48], 10)!
+    expect(a).toBeLessThanOrEqual(30)
+    expect(b).toBeGreaterThanOrEqual(48)
+    expect(spanDomain([], 10)).toBeNull()
+  })
+})

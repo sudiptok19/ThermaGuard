@@ -19,7 +19,14 @@ const INTENSITIES = [
 /** Admin-only fault injection for demos. Every action is a SIMULATION on synthetic vehicles. */
 export function ScenarioBar({ defaultVehicle }: { defaultVehicle?: string }) {
   const qc = useQueryClient()
-  const scenarios = useQuery({ queryKey: ['scenarios'], queryFn: api.scenarios, staleTime: 60_000 })
+  // Retry so a brief backend/simulator restart doesn't leave the panel stuck on "unavailable".
+  const scenarios = useQuery({
+    queryKey: ['scenarios'],
+    queryFn: api.scenarios,
+    staleTime: 60_000,
+    retry: 3,
+    refetchInterval: (q) => (q.state.status === 'error' ? 5000 : false),
+  })
   const vehicles = useQuery({ queryKey: ['simVehicles'], queryFn: api.simVehicles, refetchInterval: 3000 })
   const [picked, setPicked] = useState<string | undefined>(defaultVehicle)
   const [intensity, setIntensity] = useState(1)

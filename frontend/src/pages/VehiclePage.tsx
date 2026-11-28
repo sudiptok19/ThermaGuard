@@ -200,6 +200,7 @@ export function VehiclePage() {
               data={rows.temp}
               series={[...groupSeries, { key: 'ambient', label: 'Ambient', color: '--text-muted', width: 1 }]}
               unit="°C"
+              minSpan={10}
               refLines={warn !== undefined ? [{ y: warn, label: `${warn} °C warning band (illustrative)` }] : []}
             />
             <TimeSeriesChart
@@ -209,6 +210,7 @@ export function VehiclePage() {
               series={groupSeries}
               unit="mV"
               digits={0}
+              minSpan={60}
               refLines={vdev !== undefined ? [{ y: -vdev, label: `−${vdev.toFixed(0)} mV threshold (illustrative)` }] : []}
             />
             <TimeSeriesChart
@@ -218,7 +220,7 @@ export function VehiclePage() {
               series={[{ key: 'score', label: 'Score', color: '--ink-line' }]}
               unit="pts"
               digits={0}
-              yDomain={[0, 'auto']}
+              yDomain={[0, 100]}
               refLines={
                 cfg.data
                   ? [
@@ -234,6 +236,7 @@ export function VehiclePage() {
               data={rows.current}
               series={[{ key: 'current', label: 'Current', color: '--ink-line' }]}
               unit="A"
+              minSpan={10}
             />
           </div>
         </div>

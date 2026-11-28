@@ -57,7 +57,26 @@ interface Props {
   digits?: number
   refLines?: RefLine[]
   yDomain?: [number | 'auto' | 'dataMin' | 'dataMax', number | 'auto' | 'dataMin' | 'dataMax']
+  /** Smallest y range to show (in data units), so sensor noise on a steady signal isn't
+   * stretched over the whole chart. Ignored when yDomain is set explicitly. */
+  minSpan?: number
   height?: number
+}
+
+/** Auto y-range with a minimum span, centred on the data, rounded outwards to whole units. */
+export function spanDomain(values: number[], minSpan: number): [number, number] | null {
+  if (!values.length) return null
+  let lo = Math.min(...values)
+  let hi = Math.max(...values)
+  const pad = (hi - lo) * 0.08
+  lo -= pad
+  hi += pad
+  if (hi - lo < minSpan) {
+    const mid = (hi + lo) / 2
+    lo = mid - minSpan / 2
+    hi = mid + minSpan / 2
+  }
+  return [Math.floor(lo), Math.ceil(hi)]
 }
 
 export function TimeSeriesChart({
@@ -68,7 +87,8 @@ export function TimeSeriesChart({
   unit,
   digits = 1,
   refLines = [],
-  yDomain = ['auto', 'auto'],
+  yDomain,
+  minSpan,
   height = 190,
 }: Props) {
   const c = C
@@ -166,7 +186,15 @@ export function TimeSeriesChart({
               minTickGap={48}
             />
             <YAxis
-              domain={yDomain}
+              domain={
+                yDomain ??
+                (minSpan !== undefined
+                  ? (spanDomain(
+                      data.flatMap((r) => series.map((s) => r[s.key])).filter((v): v is number => v != null),
+                      minSpan,
+                    ) ?? ['auto', 'auto'])
+                  : ['auto', 'auto'])
+              }
               width={44}
               tick={{ fill: c['--text-muted'], fontSize: 11 }}
               stroke={c['--axis']}
