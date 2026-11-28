@@ -124,9 +124,12 @@ class Processor:
         async def housekeeping() -> None:
             while True:
                 await asyncio.sleep(2)
-                await self.check_stale()
-                h = self.health()
-                await self.bus.publish(self.topics.health, "processor", h.model_dump_json().encode())
+                try:
+                    await self.check_stale()
+                    h = self.health()
+                    await self.bus.publish(self.topics.health, "processor", h.model_dump_json().encode())
+                except Exception as e:  # keep housekeeping alive through broker hiccups
+                    log.warning("housekeeping publish failed: %s; retrying in 2 s", type(e).__name__)
 
         hk = asyncio.create_task(housekeeping())
         try:

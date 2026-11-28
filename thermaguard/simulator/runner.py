@@ -87,14 +87,19 @@ def control_app(fleet: dict[str, VehicleSim]) -> FastAPI:
 async def publish_loop(bus: Bus, topic: str, fleet: dict[str, VehicleSim], interval_s: float = 1.0) -> None:
     loop = asyncio.get_running_loop()
     next_tick = loop.time()
-    sent = 0
+    sent = failed = 0
     while True:
         now = utcnow()
         for v in fleet.values():
             pkt = v.step(now, interval_s)
             if pkt is not None:
-                await bus.publish(topic, v.vehicle_id, pkt.model_dump_json().encode())
-                sent += 1
+                try:
+                    await bus.publish(topic, v.vehicle_id, pkt.model_dump_json().encode())
+                    sent += 1
+                except Exception as e:  # a broker hiccup must not stop the data source
+                    failed += 1
+                    if failed == 1 or failed % 100 == 0:
+                        log.warning("publish failed (%d so far): %s; continuing", failed, type(e).__name__)
         if sent and sent % 300 < len(fleet):
             log.info("published %d packets", sent)
         next_tick += interval_s

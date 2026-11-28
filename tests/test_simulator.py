@@ -128,3 +128,24 @@ def test_fleet_starts_settled_at_each_scenarios_ambient():
     hot = fleet["EV-004"]
     assert hot.scenario == "hot_ambient" and min(hot.temps_c) > 42
     assert max(fleet["EV-001"].temps_c) < 32
+
+
+async def test_publish_loop_survives_broker_errors():
+    class FlakyBus(MemoryBus):
+        calls = 0
+
+        async def publish(self, topic, key, value):
+            FlakyBus.calls += 1
+            if FlakyBus.calls <= 3:
+                raise TimeoutError("broker hiccup")
+            await super().publish(topic, key, value)
+
+    bus, fleet = FlakyBus(), make_fleet(2)
+    sub = bus.subscribe(["raw"], "test")
+    first = asyncio.ensure_future(anext(sub))
+    await asyncio.sleep(0)
+    task = asyncio.create_task(publish_loop(bus, "raw", fleet, interval_s=0.01))
+    msg = await asyncio.wait_for(first, 2)
+    assert not task.done()  # still running after the failures
+    task.cancel()
+    assert msg.key in fleet
