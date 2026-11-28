@@ -10,6 +10,7 @@ import {
   Siren,
   UserCog,
   Users,
+  Workflow,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
@@ -108,6 +109,7 @@ export function AppLayout() {
       {caps.incidents && (
         <NavItem to="/incidents" icon={Siren} label="Incidents" count={openIncidents} />
       )}
+      {caps.auth && <NavItem to="/pipeline" icon={Workflow} label="Live pipeline" />}
       {hasRole(me, 'operator') && caps.auth && <NavItem to="/riders" icon={Bike} label="Riders" />}
       {showAdmin && (
         <>

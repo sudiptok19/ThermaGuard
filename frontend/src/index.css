@@ -96,3 +96,15 @@
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* Live pipeline page: dots flowing along a topic arrow while data moves. */
+@keyframes tg-flow {
+  from { left: 0%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  to { left: calc(100% - 0.5rem); opacity: 0; }
+}
+.tg-flow { animation: tg-flow 1.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .tg-flow { animation: none; left: 45%; }
+}

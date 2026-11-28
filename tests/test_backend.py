@@ -233,3 +233,30 @@ def test_config_is_illustrative(app):
     application, _ = app
     cfg = client(application, "view@a.x").get("/api/config").json()
     assert cfg["illustrative"] is True and cfg["score_bands"]["watch"] == 40
+
+
+def test_pipeline_view(app):
+    application, _ = app
+    feed(application, seconds=30)
+    a = client(application, "op@a.x")
+    r = a.get("/api/pipeline")
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert (
+        p["topics"]["decisions"] == "vortex_risk_decisions"
+        and p["topics"]["rider_alerts"] == "vortex_rider_alerts"
+    )
+    assert p["decisions"]["total"] == 30 and p["vehicles"] == 2
+    assert p["outputs"]["text_channel"] in ("simulated", "sms", "whatsapp")
+    assert TestClient(application).get("/api/pipeline").status_code == 401
+
+
+def test_consumer_location_never_exposes_outside_addresses():
+    from thermaguard.backend.pipeline import Rate, where
+
+    assert where("10.224.4.175") == "condense"
+    assert where("203.0.113.9") == "outside" and where("not-an-ip") == "unknown"
+    r = Rate(window_s=10)
+    for _ in range(20):
+        r.add()
+    assert r.total == 20 and r.per_s() == 2.0

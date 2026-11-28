@@ -116,6 +116,7 @@ class PushService:
         self._vapid: Vapid02 | None = None
         self.sender = sender or self._webpush
         self.executor = executor or ThreadPoolExecutor(max_workers=4, thread_name_prefix="push")
+        self.sent_by_org: dict[str, int] = {}  # notifications accepted by push services (Pipeline page)
 
     # ------------------------------------------------------------------ keys
 
@@ -204,6 +205,7 @@ class PushService:
                 if 200 <= status < 300:
                     row.last_sent_at = utcnow()
                     res.sent += 1
+                    self.sent_by_org[row.org_id] = self.sent_by_org.get(row.org_id, 0) + 1
                 elif status in (404, 410):  # the browser unsubscribed or the registration expired
                     db.delete(row)
                     res.removed += 1

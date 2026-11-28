@@ -31,6 +31,8 @@ Open http://localhost:5173 and sign in with an account from `data/demo_credentia
 In `condense` mode the risk engine runs **inside Condense** (Pipelines → Transform `thermaguard-risk-engine`); the launcher checks that it is connected (`kafka_check --engine`). Use `--local-engine` to run one on this machine instead.
 The rider notifier is used from Condense when it is connected (`kafka_check --notifier`); otherwise the launcher starts one locally.
 
+**Live pipeline:** the **Live pipeline** page in the sidebar shows the real Condense flow with live rates on every topic. It also measures where each stream service runs, using Kafka's consumer groups: the risk engine and rider notifier show "Runs in Condense". Good for the demo video.
+
 **Simulated rider app:** open http://localhost:5173/rider/EV-002 (signed in) next to the dashboard. When EV-002 turns Critical, the phone screen turns red with what to do; "I have stopped and moved away" acknowledges it. Without an acknowledgement for 60 s, the operator gets a "rider unresponsive" alert. Every step is on the incident timeline.
 
 **Phone alerts (Web Push):** in the rider app, tap **Enable alerts** and allow notifications. Warnings then appear as system notifications on top of other apps (e.g. navigation), even with the page closed. On this laptop it works at once in Chrome (macOS: allow Chrome in System Settings → Notifications). **Brave** blocks web push by default: turn on `brave://settings/privacy` → "Use Google services for push messaging" and relaunch. To show it on an **Android phone** on the same Wi-Fi:

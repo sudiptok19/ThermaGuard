@@ -86,10 +86,13 @@ def create_app(
         b = bus or make_bus(settings, "vortex_backend")
         await b.start()
         tasks = [asyncio.create_task(live.consume(b))]
+        if settings.kafka is not None:
+            tasks.append(asyncio.create_task(live.pipeline.run_probe(settings.kafka)))
         local = run_pipeline if run_pipeline is not None else isinstance(b, MemoryBus)
         if local:
             fleet = make_fleet(int(os.environ.get("SIM_VEHICLES", "7")))
             app.state.sim = InProcessSim(fleet)
+            live.pipeline.in_process = True
             await asyncio.sleep(0)  # let the consumer subscribe before data flows
             proc = Processor(b, settings.topics, app.state.thresholds)
             tasks += [

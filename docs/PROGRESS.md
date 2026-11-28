@@ -10,6 +10,7 @@
 | 6 | Rider warnings (simulated rider app) | ✅ notifier service + backend delivery/ack/escalation + rider page; 71 Python / 58 frontend tests. **Notifier running inside Condense** as Transform `thermaguard-rider-notifier` v1.0.0; decision → rider alert ~200 ms (D-18) |
 | 7 | Phone alerts over other apps (Web Push) | ✅ VAPID-signed push per vehicle, 30 s reminder, endpoint allowlist; 77 Python / 59 frontend tests. Needs a check in a real browser (the app's built-in pane blocks notifications) (D-19) |
 | 8 | Rider accounts + WhatsApp alerts | ✅ rider role (own vehicles only), Riders page with phone + assignment, Critical-only WhatsApp via Twilio (simulated without keys), outbox, timeline event; 83 Python / 59 frontend tests. Plain SMS added as a second Twilio channel (`TWILIO_SMS_FROM`, D-21); real delivery needs the Twilio keys in `.env` (D-20) |
+| 9 | Live pipeline page | ✅ two-lane Condense flow with live rates, consumer-group check ("Runs in Condense"), KPIs; 87 Python / 59 frontend tests (D-22) |
 | 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); **risk engine deployed inside Condense** (Transform v1.0.2, D-17); still to do: pitch video, submission |
 
 ## Log
@@ -27,3 +28,4 @@
 - **28 Nov ~22:50 IST: rider accounts and WhatsApp alerts (D-20).** Riders sign in to their own page showing only their assigned vehicles; staff manage riders, phone numbers and assignments on a Riders page. Critical warnings (plus one reminder) go to the assigned rider on WhatsApp through Twilio; without keys they are recorded as simulated. Verified on the Condense stack: rider access limits, EV-002 Critical on the rider's card, WhatsApp text in the outbox, "Rider messaged" on the timeline.
 - **28 Nov ~23:30 IST: SMS channel (D-21).** The WhatsApp sandbox join failed for our Twilio account, so rider alerts can now go as plain SMS from the account's Twilio number (`TWILIO_SMS_FROM`): short GSM-7 text, same Critical-only rule, same outbox and timeline. 85 Python / 59 frontend tests.
 - **28 Nov 23:36 IST: real SMS verified.** EV-002 Critical (via the Condense-hosted engine and notifier) → Twilio SMS delivered to the presenter's phone, plus the 30 s reminder (D-21).
+- **29 Nov ~00:25 IST: Live pipeline page (D-22).** Shows the Condense data flow with live rates; both transforms verified Stable inside Condense from Kafka's consumer groups; 7.0 events/s in, 7.0 decisions/s out.

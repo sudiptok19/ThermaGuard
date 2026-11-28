@@ -30,6 +30,7 @@ from thermaguard.backend.db import (
     IncidentEventRow,
     IncidentRow,
     Org,
+    OutboundMessage,
     RiderProfile,
     SessionRow,
     User,
@@ -297,6 +298,51 @@ def config(request: Request, p: Annotated[Principal, Depends(require_viewer)]) -
 @router.get("/health")
 def health(request: Request, p: Annotated[Principal, Depends(require_viewer)]) -> SystemHealth | None:
     return live(request).health
+
+
+@router.get("/pipeline")
+def pipeline(request: Request, db: DB, p: Annotated[Principal, Depends(require_viewer)]) -> dict:
+    """Live view of the stream pipeline (Pipeline page). Counts are scoped to the caller's
+    organisation where they concern its vehicles; stream health is pipeline-wide."""
+    lv = live(request)
+    ps = lv.pipeline
+    t = lv.topics
+    sent = db.scalars(
+        select(OutboundMessage.channel).where(
+            OutboundMessage.org_id == p.org_id, OutboundMessage.status == "sent"
+        )
+    ).all()
+    return {
+        "stream_mode": request.app.state.stream_mode,
+        "topics": {
+            "telemetry": t.telemetry,
+            "rejected": t.rejected,
+            "decisions": t.decisions,
+            "health": t.health,
+            "rider_alerts": t.rider_alerts,
+        },
+        "health": lv.health.model_dump(mode="json") if lv.health else None,
+        "vehicles": len(lv.vehicles_of(p.org_id)),
+        "decisions": {"per_s": ps.decisions.per_s(), "total": ps.decisions.total},
+        "rider_alerts": {
+            "per_s": ps.rider_alerts.per_s(),
+            "total": ps.rider_alerts.total,
+            "last_at": ps.rider_alerts.last_at,
+        },
+        "consumers": ps.snapshot_groups(),
+        "consumers_checked_at": ps.groups_checked_at,
+        "probe_error": ps.probe_error,
+        "backend": {
+            "dashboards_connected": lv.clients_of(p.org_id),
+            "open_incidents": sum(1 for v, _ in lv.incidents.open.items() if lv.org_of.get(v) == p.org_id),
+        },
+        "outputs": {
+            "push_sent": lv.push.sent_by_org.get(p.org_id, 0),
+            "texts_sent": len(sent),
+            "text_channel": lv.messaging.channel,
+        },
+        "at": utcnow(),
+    }
 
 
 # ---------------------------------------------------------------- incidents

@@ -51,6 +51,30 @@ export interface EngineConfig {
   score_bands: { watch: number; critical: number; clear: number }
 }
 
+export interface ConsumerGroupView {
+  group: string
+  state: string
+  members: number
+  inside_condense: number
+  outside: number
+  hosts: string[]
+}
+
+export interface PipelineView {
+  stream_mode: 'local' | 'condense'
+  topics: { telemetry: string; rejected: string; decisions: string; health: string; rider_alerts: string }
+  health: SystemHealth | null
+  vehicles: number
+  decisions: { per_s: number; total: number }
+  rider_alerts: { per_s: number; total: number; last_at: string | null }
+  consumers: Partial<Record<'risk_engine' | 'rider_notifier', ConsumerGroupView>>
+  consumers_checked_at: string | null
+  probe_error: string | null
+  backend: { dashboards_connected: number; open_incidents: number }
+  outputs: { push_sent: number; texts_sent: number; text_channel: 'sms' | 'whatsapp' | 'simulated' }
+  at: string
+}
+
 const enc = encodeURIComponent
 
 export const api = {
@@ -69,6 +93,7 @@ export const api = {
     request<HistoryPoint[]>(`/api/vehicles/${enc(id)}/history?seconds=${seconds}`),
   config: () => request<EngineConfig>('/api/config'),
   health: () => request<SystemHealth>('/api/health'),
+  pipeline: () => request<PipelineView>('/api/pipeline'),
 
   // incidents
   incidents: (p: { vehicle_id?: string; open?: boolean; limit?: number } = {}) => {

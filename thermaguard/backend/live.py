@@ -21,6 +21,7 @@ from sqlalchemy.orm import sessionmaker
 from thermaguard.backend.db import DecisionRow, Vehicle
 from thermaguard.backend.incidents import Change, IncidentService
 from thermaguard.backend.messaging import MessagingService
+from thermaguard.backend.pipeline import PipelineStats
 from thermaguard.backend.push import REMINDER_AFTER_S, PushService
 from thermaguard.backend.rider import RiderService, RiderUpdate
 from thermaguard.bus import Bus
@@ -115,6 +116,7 @@ class Live:
         self.sm, self.topics = sm, topics
         self.push = push or PushService(sm)
         self.messaging = MessagingService(sm)
+        self.pipeline = PipelineStats(topics)
         self.hub = Hub()
         self.incidents = IncidentService()
         self.rider = RiderService(self.incidents)
@@ -142,6 +144,9 @@ class Live:
     def reload_registry(self, db) -> None:  # noqa: ANN001
         self.org_of = {v.vehicle_id: v.org_id for v in db.scalars(select(Vehicle))}
 
+    def clients_of(self, org_id: str) -> int:
+        return sum(1 for c in self.hub.clients if c.org_id == org_id)
+
     def vehicles_of(self, org_id: str) -> list[str]:
         return sorted(v for v, o in self.org_of.items() if o == org_id)
 
@@ -156,6 +161,7 @@ class Live:
                 h.append(pt)
 
     def ingest_decision(self, d: RiskDecision) -> None:
+        self.pipeline.decisions.add()
         org = self.org_of.get(d.vehicle_id)
         if org is None:
             return  # unregistered vehicle: shown to nobody
@@ -187,6 +193,7 @@ class Live:
         self.publish_rider(linked)
 
     def ingest_rider_alert(self, a: RiderAlert) -> None:
+        self.pipeline.rider_alerts.add()
         if self.org_of.get(a.vehicle_id) is None:
             return  # unregistered vehicle: shown to nobody
         with self.sm() as db:
