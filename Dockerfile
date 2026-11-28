@@ -10,8 +10,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     REQUIRE_KAFKA=1 \
     HEALTH_PORT=8080
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+# Dependencies are vendored in wheels/ (hash-pinned in requirements-processor.txt) because the
+# Condense build environment cannot reach PyPI; --no-index means no network is needed.
+COPY requirements-processor.txt ./
+COPY wheels ./wheels
+RUN pip install --no-cache-dir --no-index --find-links ./wheels --require-hashes \
+        -r requirements-processor.txt \
+    && rm -rf ./wheels
 
 COPY thermaguard ./thermaguard
 COPY config ./config

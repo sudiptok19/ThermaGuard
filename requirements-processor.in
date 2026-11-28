@@ -1,0 +1,5 @@
+# Runtime dependencies of the risk processor only (the Condense Application image).
+aiokafka
+pydantic
+pyyaml
+python-dotenv
