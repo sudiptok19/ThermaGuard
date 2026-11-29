@@ -51,6 +51,30 @@ export interface EngineConfig {
   score_bands: { watch: number; critical: number; clear: number }
 }
 
+export interface MapVehicle {
+  vehicle_id: string
+  lat: number
+  lon: number
+  speed_kmh: number
+  heading_deg: number
+  mode: 'riding' | 'parked' | 'charging'
+  place: string | null
+  age_s: number
+  stale: boolean
+  risk_state: import('@/types/contracts').RiskState
+  risk_score: number
+  group_id: string | null
+  max_cell_temp_c: number | null
+  open_incident_id: string | null
+}
+
+export interface MapView {
+  city: { name: string; center: [number, number]; zoom: number }
+  vehicles: MapVehicle[]
+  stations: { station_id: string; name: string; area: string; lat: number; lon: number; chargers: number; illustrative: boolean }[]
+  note: string
+}
+
 export interface ConsumerGroupView {
   group: string
   state: string
@@ -108,6 +132,7 @@ export const api = {
   config: () => request<EngineConfig>('/api/config'),
   health: () => request<SystemHealth>('/api/health'),
   pipeline: () => request<PipelineView>('/api/pipeline'),
+  fleetMap: () => request<MapView>('/api/map'),
 
   // incidents
   incidents: (p: { vehicle_id?: string; open?: boolean; limit?: number } = {}) => {

@@ -68,6 +68,7 @@ def test_topics_follow_the_acl_prefix():
         "vortex_risk_decisions",
         "vortex_system_health",
         "vortex_rider_alerts",
+        "vortex_vehicle_positions",
     ]
     assert t.group("risk_engine") == "vortex_risk_engine"
     with pytest.raises(ValueError):

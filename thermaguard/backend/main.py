@@ -28,6 +28,7 @@ from thermaguard.notifier.service import NotifierService
 from thermaguard.processor.service import Processor, load_thresholds
 from thermaguard.settings import Settings, load_settings
 from thermaguard.simulator.model import make_fleet
+from thermaguard.simulator.movement import make_movers
 from thermaguard.simulator.runner import control_app, publish_loop
 
 log = logging.getLogger("thermaguard.backend")
@@ -98,7 +99,15 @@ def create_app(
             tasks += [
                 asyncio.create_task(proc.run()),
                 asyncio.create_task(NotifierService(b, settings.topics).run()),
-                asyncio.create_task(publish_loop(b, settings.topics.telemetry, fleet)),
+                asyncio.create_task(
+                    publish_loop(
+                        b,
+                        settings.topics.telemetry,
+                        fleet,
+                        positions_topic=settings.topics.positions,
+                        movers=make_movers(fleet),
+                    )
+                ),
             ]
             log.info("local mode: simulator + processor + rider notifier running in-process (SYNTHETIC data)")
         else:

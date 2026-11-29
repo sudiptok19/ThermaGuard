@@ -11,6 +11,7 @@ import uvicorn
 from thermaguard.bus import make_bus
 from thermaguard.settings import load_settings
 from thermaguard.simulator.model import make_fleet
+from thermaguard.simulator.movement import make_movers
 from thermaguard.simulator.runner import control_app, publish_loop
 
 
@@ -29,7 +30,16 @@ async def main(args: argparse.Namespace) -> None:
         uvicorn.Config(control_app(fleet), host="127.0.0.1", port=args.control_port, log_level="warning")
     )
     try:
-        await asyncio.gather(publish_loop(bus, settings.topics.telemetry, fleet), server.serve())
+        await asyncio.gather(
+            publish_loop(
+                bus,
+                settings.topics.telemetry,
+                fleet,
+                positions_topic=settings.topics.positions,
+                movers=make_movers(fleet),
+            ),
+            server.serve(),
+        )
     finally:
         await bus.stop()
 

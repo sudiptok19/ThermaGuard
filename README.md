@@ -38,6 +38,8 @@ The rider notifier is used from Condense when it is connected (`kafka_check --no
 
 Only synthetic battery data is sent to any AI (no names or numbers), and AI text that fails a safety check is discarded.
 
+**Fleet map (Kolkata):** **Fleet map** in the sidebar shows every vehicle moving live, coloured by battery risk (Critical markers pulse), plus illustrative charging stations. Click a vehicle for its state and a link to its page. Positions use their own topic, so create **`vortex_vehicle_positions`** in the Condense sandbox UI before running `run.sh condense`.
+
 **Incident PDF report:** on the Incidents page, open an incident and click **PDF report**, or use **Download PDF report** on the vehicle page. The report has the summary, rule evidence, sensor snapshot, full audit timeline and the latest briefing, with the advisory and synthetic-data disclaimers.
 
 **Live pipeline:** the **Live pipeline** page in the sidebar shows the real Condense flow with live rates on every topic. It also measures where each stream service runs, using Kafka's consumer groups: the risk engine and rider notifier show "Runs in Condense". Good for the demo video.

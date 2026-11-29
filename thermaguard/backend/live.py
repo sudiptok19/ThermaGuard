@@ -36,6 +36,7 @@ from thermaguard.contracts import (
     RiderAlertView,
     RiskDecision,
     SystemHealth,
+    VehiclePosition,
     VehicleStateMsg,
     utcnow,
 )
@@ -118,6 +119,7 @@ class Live:
         self.push = push or PushService(sm)
         self.messaging = MessagingService(sm)
         self.pipeline = PipelineStats(topics)
+        self.positions: dict[str, VehiclePosition] = {}
         self.briefing = BriefingService()
         self.hub = Hub()
         self.incidents = IncidentService()
@@ -193,6 +195,13 @@ class Live:
         if change is not None:
             self.publish_change(org, change)
         self.publish_rider(linked)
+
+    def ingest_position(self, p: VehiclePosition) -> None:
+        if self.org_of.get(p.vehicle_id) is None:
+            return  # unregistered vehicle: shown to nobody
+        prev = self.positions.get(p.vehicle_id)
+        if prev is None or p.timestamp >= prev.timestamp:
+            self.positions[p.vehicle_id] = p
 
     def ingest_rider_alert(self, a: RiderAlert) -> None:
         self.pipeline.rider_alerts.add()
@@ -318,12 +327,14 @@ class Live:
         task = asyncio.create_task(flusher())
         try:
             async for msg in bus.subscribe(
-                [self.topics.decisions, self.topics.health, self.topics.rider_alerts],
+                [self.topics.decisions, self.topics.health, self.topics.rider_alerts, self.topics.positions],
                 self.topics.group("backend"),
             ):
                 try:
                     if msg.topic == self.topics.decisions:
                         self.ingest_decision(RiskDecision.model_validate_json(msg.value))
+                    elif msg.topic == self.topics.positions:
+                        self.ingest_position(VehiclePosition.model_validate_json(msg.value))
                     elif msg.topic == self.topics.rider_alerts:
                         self.ingest_rider_alert(RiderAlert.model_validate_json(msg.value))
                     elif b'"probe"' not in msg.value[:40]:

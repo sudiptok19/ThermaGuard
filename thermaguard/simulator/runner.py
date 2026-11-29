@@ -7,6 +7,7 @@ for admins. It never touches the risk logic: it only changes what the fake batte
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 
 from fastapi import FastAPI, HTTPException
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 from thermaguard.bus import Bus
 from thermaguard.contracts import utcnow
 from thermaguard.simulator.model import SCENARIOS, VehicleSim, intensity_label
+from thermaguard.simulator.movement import Mover
 
 log = logging.getLogger("thermaguard.simulator")
 
@@ -84,12 +86,28 @@ def control_app(fleet: dict[str, VehicleSim]) -> FastAPI:
     return app
 
 
-async def publish_loop(bus: Bus, topic: str, fleet: dict[str, VehicleSim], interval_s: float = 1.0) -> None:
+async def publish_loop(
+    bus: Bus,
+    topic: str,
+    fleet: dict[str, VehicleSim],
+    interval_s: float = 1.0,
+    positions_topic: str | None = None,
+    movers: dict[str, Mover] | None = None,
+) -> None:
+    """Telemetry every second; vehicle positions every 2 s on their own topic (if given)."""
     loop = asyncio.get_running_loop()
     next_tick = loop.time()
-    sent = failed = 0
+    sent = failed = tick = 0
     while True:
         now = utcnow()
+        tick += 1
+        if positions_topic and movers:
+            for vid, m in movers.items():
+                pos = m.step(fleet[vid], now, interval_s)
+                if pos is not None and tick % 2 == 0:
+                    # positions are best-effort; telemetry matters more
+                    with contextlib.suppress(Exception):
+                        await bus.publish(positions_topic, vid, pos.model_dump_json().encode())
         for v in fleet.values():
             pkt = v.step(now, interval_s)
             if pkt is not None:

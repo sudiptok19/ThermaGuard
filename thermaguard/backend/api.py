@@ -60,6 +60,7 @@ from thermaguard.contracts import (
     VehicleSummary,
     utcnow,
 )
+from thermaguard.geo import CITY, STATIONS
 
 router = APIRouter(prefix="/api")
 DB = Annotated[Session, Depends(get_db)]
@@ -292,6 +293,55 @@ def history(
         return []
     cutoff = pts[-1].t.timestamp() - seconds
     return [pt for pt in pts if pt.t.timestamp() >= cutoff]
+
+
+@router.get("/map")
+def fleet_map(request: Request, p: Annotated[Principal, Depends(require_viewer)]) -> dict:
+    """Live fleet positions (SIMULATED, Kolkata) with risk state, plus illustrative charging stations."""
+    lv = live(request)
+    now = utcnow()
+    vehicles = []
+    for vid in lv.vehicles_of(p.org_id):
+        pos = lv.positions.get(vid)
+        if pos is None:
+            continue
+        s = summary(lv, vid)
+        age = (now - pos.timestamp).total_seconds()
+        vehicles.append(
+            {
+                "vehicle_id": vid,
+                "lat": pos.latitude,
+                "lon": pos.longitude,
+                "speed_kmh": pos.speed_kmh,
+                "heading_deg": pos.heading_deg,
+                "mode": pos.mode,
+                "place": pos.place,
+                "age_s": round(age, 1),
+                "stale": age > 15,
+                "risk_state": s.risk_state,
+                "risk_score": s.risk_score,
+                "group_id": s.localization.group_id,
+                "max_cell_temp_c": s.max_cell_temp_c,
+                "open_incident_id": s.open_incident_id,
+            }
+        )
+    return {
+        "city": {"name": CITY["name"], "center": CITY["center"], "zoom": CITY["zoom"]},
+        "vehicles": vehicles,
+        "stations": [
+            {
+                "station_id": st.station_id,
+                "name": st.name,
+                "area": st.area,
+                "lat": st.lat,
+                "lon": st.lon,
+                "chargers": st.chargers,
+                "illustrative": st.illustrative,
+            }
+            for st in STATIONS
+        ],
+        "note": "Simulated vehicle positions; charging stations are illustrative, not real stations.",
+    }
 
 
 @router.get("/config")

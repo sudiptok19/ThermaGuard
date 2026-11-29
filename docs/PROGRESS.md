@@ -13,6 +13,7 @@
 | 9 | Live pipeline page | ✅ two-lane Condense flow with live rates, consumer-group check ("Runs in Condense"), KPIs; 87 Python / 59 frontend tests (D-22) |
 | 10 | Incident briefing | ✅ Claude → local Ollama model → rule-based auto-summary, safety check on AI text, no personal data sent; 96 Python / 60 frontend tests. Verified live with the auto-summary (Claude account had no credit; Ollama not installed) (D-23) |
 | 11 | Incident PDF report | ✅ per-incident PDF (summary, evidence, snapshot, audit timeline, briefing, disclaimers); 98 Python / 60 frontend tests (D-24) |
+| 12 | Fleet map (Kolkata) | ✅ live positions on `vortex_vehicle_positions`, risk-coloured markers, illustrative charging stations, safety pop-ups; 101 Python / 60 frontend tests. Needs the new topic on Condense (D-25) |
 | 5 | End-to-end demo and docs | 🟡 **running live on Condense Kafka** (28 Nov 13:48 IST); **risk engine deployed inside Condense** (Transform v1.0.2, D-17); still to do: pitch video, submission |
 
 ## Log
@@ -34,3 +35,4 @@
 - **29 Nov ~01:00 IST: AI incident briefing (D-23).** Operators can ask Claude for a plain-language briefing of an incident's evidence; advisory only, synthetic battery data only. Tested with a fake AI client (privacy, safety prompt, permissions, refusals); the live call needs the team's API key.
 - **29 Nov ~01:45 IST: free briefing fallbacks.** The Anthropic account had no API credit, so the briefing now falls back to a local Ollama model and then a rule-based auto-summary, with a safety check on any AI text. Verified live: EV-002's Critical incident briefed by the auto-summary, with the reason shown.
 - **29 Nov ~02:15 IST: incident PDF report (D-24).** Downloadable report per incident; verified on EV-002's Critical incident (2 pages: G4 evidence totalling 75 points, rider unresponsive, 2 SMS with masked numbers, auto-summary briefing).
+- **29 Nov ~09:30 IST: Fleet map (D-25).** Kolkata map with live simulated vehicle positions on a new topic and illustrative charging stations; verified offline (EV-002 turned Critical on the map with the safety pop-up). Condense needs the topic `vortex_vehicle_positions` before the next restart.

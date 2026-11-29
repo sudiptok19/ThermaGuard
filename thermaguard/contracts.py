@@ -120,6 +120,22 @@ class TelemetryPacket(Model):
         return self
 
 
+class VehiclePosition(Model):
+    """Where a vehicle is (vortex_vehicle_positions). Kept apart from TelemetryPacket so the
+    risk engine's contract is unchanged. SIMULATED positions in Kolkata for the demo."""
+
+    vehicle_id: str = Field(min_length=1, max_length=64)
+    timestamp: UtcDatetime
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    speed_kmh: float = Field(ge=0, le=200)
+    heading_deg: float = Field(ge=0, le=360)
+    mode: OperatingMode
+    place: str | None = None
+    route: str | None = None
+    synthetic: bool = True
+
+
 class RejectedPacket(Model):
     """Published to the rejected topic: what was wrong, never silently dropped."""
 

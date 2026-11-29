@@ -108,3 +108,32 @@
 @media (prefers-reduced-motion: reduce) {
   .tg-flow { animation: none; left: 45%; }
 }
+
+/* Fleet map markers (Leaflet divIcons). Risk colour comes from --c; label keeps the id readable. */
+.tg-veh { position: relative; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+.tg-veh-dot {
+  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 9999px; background: var(--c); color: #fff;
+  font-size: 11px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.tg-veh-label {
+  margin-top: 2px; padding: 0 5px; border-radius: 4px; background: rgb(255 255 255 / 0.92);
+  color: #0f1f17; font: 600 10px/16px Inter, system-ui, sans-serif; white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.tg-veh-stale { opacity: 0.55; }
+.tg-veh-critical .tg-veh-dot { animation: tg-pulse 1.4s ease-out infinite; }
+@keyframes tg-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(196 43 43 / 0.6); }
+  100% { box-shadow: 0 0 0 14px rgb(196 43 43 / 0); }
+}
+.tg-station {
+  transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 5px; background: #0369a1; border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-veh-critical .tg-veh-dot { animation: none; box-shadow: 0 0 0 4px rgb(196 43 43 / 0.35); }
+}
+/* Soften OpenStreetMap tiles so the map matches the white dashboard and status colours stand out. */
+.tg-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }

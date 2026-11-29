@@ -7,6 +7,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Map as MapIcon,
   Siren,
   UserCog,
   Users,
@@ -109,6 +110,7 @@ export function AppLayout() {
       {caps.incidents && (
         <NavItem to="/incidents" icon={Siren} label="Incidents" count={openIncidents} />
       )}
+      {caps.auth && <NavItem to="/map" icon={MapIcon} label="Fleet map" />}
       {caps.auth && <NavItem to="/pipeline" icon={Workflow} label="Live pipeline" />}
       {hasRole(me, 'operator') && caps.auth && <NavItem to="/riders" icon={Bike} label="Riders" />}
       {showAdmin && (
