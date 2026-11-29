@@ -137,3 +137,34 @@
 }
 /* Soften OpenStreetMap tiles so the map matches the white dashboard and status colours stand out. */
 .tg-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }
+
+/* ---------------------------------------------------------------- motion
+   Subtle, purposeful motion: pages fade in, cards rise in sequence, risk changes flash once,
+   Critical glows. Everything is switched off for people who ask for reduced motion. */
+@keyframes tg-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tg-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tg-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(196 43 43 / 0.0), 0 1px 2px rgb(0 0 0 / 0.05); }
+  50% { box-shadow: 0 0 0 4px rgb(196 43 43 / 0.18), 0 8px 24px rgb(196 43 43 / 0.18); }
+}
+@keyframes tg-state-flash { from { box-shadow: inset 0 0 0 2px rgb(4 120 87 / 0.55); background: rgb(4 120 87 / 0.06); } to { box-shadow: inset 0 0 0 2px transparent; background: transparent; } }
+@keyframes tg-live { 0% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0.7); } 100% { box-shadow: 0 0 0 8px rgb(52 211 153 / 0); } }
+@keyframes tg-drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-24px, 18px); } }
+
+.tg-page { animation: tg-fade 0.35s ease-out both; }
+.tg-rise { animation: tg-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.tg-lift { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.3s ease; }
+.tg-lift:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgb(15 31 23 / 0.10); }
+.tg-critical-glow { animation: tg-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both, tg-glow 1.8s ease-in-out 0.5s infinite; }
+.tg-state-flash { animation: tg-state-flash 1.4s ease-out both; }
+.tg-live-dot { animation: tg-live 1.6s ease-out infinite; }
+.tg-hero-glow { animation: tg-drift 12s ease-in-out infinite; }
+.tg-ring-seg { transition: stroke-dasharray 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), stroke-dashoffset 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.tg-gauge { transition: stroke-dasharray 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), stroke 0.4s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-page, .tg-rise, .tg-critical-glow, .tg-state-flash, .tg-live-dot, .tg-hero-glow { animation: none !important; }
+  .tg-critical-glow { box-shadow: 0 0 0 3px rgb(196 43 43 / 0.25); }
+  .tg-lift, .tg-lift:hover { transition: none; transform: none; }
+  .tg-ring-seg, .tg-gauge { transition: none; }
+}

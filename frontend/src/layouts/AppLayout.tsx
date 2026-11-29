@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Bike,
@@ -83,6 +83,7 @@ function LiveIndicator() {
 
 export function AppLayout() {
   useLiveSocket()
+  const location = useLocation()
   const me = useAuth((s) => s.me)!
   const logout = useAuth((s) => s.logout)
   const navigate = useNavigate()
@@ -205,7 +206,10 @@ export function AppLayout() {
           </div>
         )}
         <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 p-4 md:p-6">
-          <Outlet />
+          {/* keyed on the path so each page fades in on navigation */}
+          <div key={location.pathname} className="tg-page">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

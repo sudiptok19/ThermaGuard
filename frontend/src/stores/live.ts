@@ -12,6 +12,7 @@ import type {
 } from '@/types/contracts'
 
 export const HISTORY_SECONDS = 300
+export const TRAIL_POINTS = 60
 const MAX_ALERTS = 80
 
 export type SocketStatus = 'idle' | 'connecting' | 'open' | 'closed'
@@ -32,6 +33,8 @@ export interface LiveState {
   history: Record<string, HistoryPoint[]>
   /** Latest rider warning per vehicle (SIMULATED rider app). */
   rider: Record<string, RiderAlertView>
+  /** Recent hottest-cell temperatures per vehicle (for the fleet cards' sparklines). */
+  trail: Record<string, number[]>
   apply: (msg: WsMessage) => void
   setSocket: (s: SocketStatus) => void
   setHistory: (vehicleId: string, points: HistoryPoint[]) => void
@@ -95,6 +98,7 @@ const empty = {
   health: null,
   history: {},
   rider: {},
+  trail: {},
 }
 
 export const useLive = create<LiveState>((set) => ({
@@ -126,7 +130,10 @@ export const useLive = create<LiveState>((set) => ({
             pt && prev && (!prev.length || pt.t > prev[prev.length - 1].t)
               ? { ...s.history, [d.vehicle_id]: trimHistory([...prev, pt]) }
               : s.history
-          return { decisions: { ...s.decisions, [d.vehicle_id]: d }, history }
+          const t = d.features?.max_cell_temp_c
+          const trail =
+            t == null ? s.trail : { ...s.trail, [d.vehicle_id]: [...(s.trail[d.vehicle_id] ?? []), t].slice(-TRAIL_POINTS) }
+          return { decisions: { ...s.decisions, [d.vehicle_id]: d }, history, trail }
         }
         case 'incident_opened':
         case 'incident_updated':
