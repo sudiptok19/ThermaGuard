@@ -4,6 +4,18 @@ Explainable thermal-safety monitoring for two-wheeler EV batteries, streaming on
 **Advisory only:** it is not a certified thermal-runaway predictor and never overrides the vehicle BMS.
 All data is **synthetic** and all thresholds are **illustrative**.
 
+## Try it live (for the jury)
+
+**https://thermaguard-y0va.onrender.com**
+
+1. Open the link. On Render's free plan the first visit can take about a minute to wake the service.
+2. Sign in in one of two ways, both shown on the sign-in page:
+   - **Full demo (admin):** the page shows the demo admin login. Click **"Fill in the admin login"**, then **Sign in**. This unlocks the simulation bar (inject a fault, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical in about 2½ min) and the admin pages. Please don't change the demo password.
+   - **Read-only:** click **"Explore as demo viewer (read-only)"**. No password needed.
+3. Worth a look: **Fleet overview** (live risk per vehicle and cell group), **Fleet map** (Kolkata), **Live pipeline** (the Condense data flow, measured live), **Incidents** (audit trail, AI briefing, PDF report) and any vehicle's evidence.
+
+The risk engine and rider notifier run as transforms **inside Condense**; the web app connects to Condense Kafka. All data is synthetic; the demo login is for this demo organisation only.
+
 ```
 simulator ──► vortex_telemetry_raw ──► risk processor ──► vortex_risk_decisions ──► backend ──► dashboard
                                           ├─► vortex_telemetry_rejected      │              ▲   └──► rider app

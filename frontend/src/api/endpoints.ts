@@ -125,6 +125,11 @@ export const api = {
   demoLogin: () => request<Me>('/api/auth/demo-login', { method: 'POST', skipAuthRedirect: true }),
   demoLoginAvailable: () =>
     request<{ demo_login?: boolean }>('/api/capabilities', { skipAuthRedirect: true }).then((c) => c.demo_login === true),
+  /** Demo admin login the team chose to show to the jury (null unless the deployment enables it). */
+  demoAccess: () =>
+    request<{ demo_login?: boolean; demo_admin?: { email: string; password: string } | null }>('/api/capabilities', {
+      skipAuthRedirect: true,
+    }).then((c) => ({ viewer: c.demo_login === true, admin: c.demo_admin ?? null })),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('/api/auth/change-password', { json: { current_password, new_password } }),
 

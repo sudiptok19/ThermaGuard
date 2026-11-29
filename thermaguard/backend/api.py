@@ -105,6 +105,7 @@ def capabilities(request: Request) -> dict:
         "config": True,
         "stream_mode": mode,
         "demo_login": demo_login_enabled(),
+        "demo_admin": demo_admin_login(),
     }
 
 
@@ -118,6 +119,18 @@ class LoginIn(BaseModel):
 
 def demo_login_enabled() -> bool:
     return os.environ.get("PUBLIC_DEMO_LOGIN") == "1"
+
+
+def demo_admin_login() -> dict | None:
+    """The team chose to show the demo admin login on the public sign-in page for the jury
+    (PUBLIC_DEMO_SHOW_ADMIN=1). The password is the deployment's DEMO_PASSWORD, never in the
+    repository; it is only shown when that password is actually in use (10+ characters)."""
+    if os.environ.get("PUBLIC_DEMO_SHOW_ADMIN") != "1":
+        return None
+    pw = os.environ.get("DEMO_PASSWORD", "").strip()
+    if len(pw) < 10:
+        return None
+    return {"email": os.environ.get("DEMO_ADMIN_EMAIL", "admin@vortex.example"), "password": pw}
 
 
 def _start_session(

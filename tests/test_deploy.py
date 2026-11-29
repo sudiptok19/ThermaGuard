@@ -64,3 +64,17 @@ def test_built_dashboard_is_served_with_client_routes(tmp_path, monkeypatch):
         assert c.get("/api/nope").status_code == 404
         assert "nope" not in c.get("/../secret.txt").text  # no escaping the dist folder
     assert Path(dist / "index.html").exists()
+
+
+def test_demo_admin_login_is_shown_only_when_enabled(app, monkeypatch):  # noqa: F811
+    application, c = app
+    monkeypatch.delenv("PUBLIC_DEMO_SHOW_ADMIN", raising=False)
+    monkeypatch.setenv("DEMO_PASSWORD", "a-long-demo-pass-42")
+    assert c.get("/api/capabilities").json()["demo_admin"] is None  # off by default
+    monkeypatch.setenv("PUBLIC_DEMO_SHOW_ADMIN", "1")
+    assert c.get("/api/capabilities").json()["demo_admin"] == {
+        "email": "admin@vortex.example",
+        "password": "a-long-demo-pass-42",
+    }
+    monkeypatch.setenv("DEMO_PASSWORD", "short")  # not in use (too short) -> nothing to show
+    assert c.get("/api/capabilities").json()["demo_admin"] is None

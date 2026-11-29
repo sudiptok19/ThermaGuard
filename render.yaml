@@ -31,6 +31,9 @@ services:
       # read-only "Explore as demo viewer" button for the jury (no password)
       - key: PUBLIC_DEMO_LOGIN
         value: "1"
+      # team's choice: print the demo admin e-mail + DEMO_PASSWORD on the login page for the jury
+      - key: PUBLIC_DEMO_SHOW_ADMIN
+        value: "1"
       # known password for the team's demo accounts (admin@vortex.example etc.); 10+ characters
       - key: DEMO_PASSWORD
         sync: false

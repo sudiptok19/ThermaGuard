@@ -164,6 +164,7 @@ So the jury can open the live app without our laptop, the backend, the dashboard
 - **Logins without sharing passwords:**
   - `DEMO_PASSWORD` (a secret on the host) gives the team's seeded demo accounts a known password, because a container's generated credentials file can't be read.
   - `PUBLIC_DEMO_LOGIN=1` adds **"Explore as demo viewer (read-only)"** on the login page: it signs in as the demo organisation's **viewer** (never a higher role), who can look but not change anything. The submission form must not contain passwords, so the jury uses this.
+  - `PUBLIC_DEMO_SHOW_ADMIN=1` (team decision, 29 Nov) prints the demo admin e-mail and `DEMO_PASSWORD` on the login page, with a "Fill in the admin login" button, so the jury can also try the simulation controls and admin pages. The password lives only in the host's secret, never in the repository or the submission form; it is shown only when it is actually in use (10+ characters). **Trade-off:** anyone with the link gets full admin of the demo organisation (synthetic data only) and could change that password; if that happens, reset it on Render. Keep Twilio keys off the host so nobody can send real SMS.
 - **Limits:**
   - Render's free plan sleeps after inactivity: the first visit wakes it (about a minute) and the simulator restarts.
   - SQLite in the container is not persistent, so incidents reset when the service restarts.

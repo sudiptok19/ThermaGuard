@@ -85,6 +85,19 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('invalid e-mail or password')
   })
+
+  it('shows the jury demo admin login when the deployment enables it, and fills it in', async () => {
+    const { api } = await import('@/api/endpoints')
+    const spy = vi
+      .spyOn(api, 'demoAccess')
+      .mockResolvedValue({ viewer: true, admin: { email: 'admin@vortex.example', password: 'jury-demo-pass-1' } })
+    renderAt('/login', [{ path: '/login', element: <LoginPage /> }])
+    expect(await screen.findByText('jury-demo-pass-1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /fill in the admin login/i }))
+    expect(screen.getByLabelText('Work e-mail')).toHaveValue('admin@vortex.example')
+    expect(screen.getByLabelText('Password')).toHaveValue('jury-demo-pass-1')
+    spy.mockRestore()
+  })
 })
 
 describe('chart y-range', () => {
