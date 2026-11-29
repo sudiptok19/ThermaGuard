@@ -88,4 +88,6 @@ uv run python -m scripts.kafka_check --roundtrip  # Condense connection check (n
                                                    # same pipeline over a local Condense-like broker
 ```
 
+Diagrams: `docs/diagrams/` (architecture, data flow and topics, risk state machine, alert and escalation flow; PNG + vector PDF, redraw with `uv run --with pypdfium2 python -m scripts.make_diagrams`).
+
 Docs: `docs/DECISIONS.md` (why things are built this way) · `docs/PROGRESS.md` · `docs/DISCLOSURE.md` · `frontend/README.md` (API contract).
