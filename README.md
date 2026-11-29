@@ -10,7 +10,7 @@ All data is **synthetic** and all thresholds are **illustrative**.
 
 1. Open the link. On Render's free plan the first visit can take about a minute to wake the service.
 2. Sign in in one of two ways, both shown on the sign-in page:
-   - **Full demo (admin):** the page shows the demo admin login. Click **"Fill in the admin login"**, then **Sign in**. This unlocks the simulation bar (inject a fault, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical in about 2½ min) and the admin pages. Please don't change the demo password.
+   - **Full demo (admin):** the demo admin e-mail and password are shown on the sign-in page; type them in and click **Sign in**. This unlocks the simulation bar (inject a fault, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical in about 2½ min) and the admin pages. Please don't change the demo password.
    - **Read-only:** click **"Explore as demo viewer (read-only)"**. No password needed.
 3. Worth a look: **Fleet overview** (live risk per vehicle and cell group), **Fleet map** (Kolkata), **Live pipeline** (the Condense data flow, measured live), **Incidents** (audit trail, AI briefing, PDF report) and any vehicle's evidence.
 

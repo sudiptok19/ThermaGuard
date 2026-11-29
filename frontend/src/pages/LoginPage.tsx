@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Eye, KeyRound, Loader2, Lock } from 'lucide-react'
+import { Eye, Loader2, Lock } from 'lucide-react'
 import { api } from '@/api/endpoints'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
@@ -98,31 +98,11 @@ export function LoginPage() {
           <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">Use your organization account.</p>
           {demoAdmin && (
-            <div className="mt-5 grid gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm" aria-label="Jury demo login">
-              <div className="flex items-center gap-1.5 font-semibold text-emerald-900">
-                <KeyRound className="size-4" aria-hidden="true" /> Jury demo login (full admin)
-              </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                <dt className="text-muted-foreground">E-mail</dt>
-                <dd className="font-mono break-all select-all">{demoAdmin.email}</dd>
-                <dt className="text-muted-foreground">Password</dt>
-                <dd className="font-mono break-all select-all">{demoAdmin.password}</dd>
-              </dl>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  form.setValue('email', demoAdmin.email, { shouldValidate: true })
-                  form.setValue('password', demoAdmin.password, { shouldValidate: true })
-                }}
-              >
-                Fill in the admin login
-              </Button>
-              <p className="text-[11px] text-muted-foreground">
-                Demo account with synthetic data only. Please do not change its password.
-              </p>
-            </div>
+            <p className="mt-4 text-sm">
+              Jury login: <span className="font-mono select-all">{demoAdmin.email}</span>
+              <br />
+              Password: <span className="font-mono select-all">{demoAdmin.password}</span>
+            </p>
           )}
           <form className="mt-6 grid gap-4" onSubmit={onSubmit} noValidate>
             {error && <Alert variant="destructive">{error}</Alert>}
