@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 from collections import deque
 from datetime import timedelta
 
@@ -101,6 +102,15 @@ class Client:
             for text in batch.values():
                 await self.ws.send_text(text)
         await self.ws.close(code=1013)
+
+
+def backend_group(topics: Topics) -> str:
+    """BACKEND_CONSUMER_GROUP lets a second backend (e.g. a cloud deploy) read every message
+    instead of splitting the partitions with the laptop's backend. Must keep the ACL prefix."""
+    g = os.environ.get("BACKEND_CONSUMER_GROUP", "").strip()
+    if g and g.startswith(topics.prefix):
+        return g
+    return topics.group("backend")
 
 
 class Hub:
@@ -328,7 +338,7 @@ class Live:
         try:
             async for msg in bus.subscribe(
                 [self.topics.decisions, self.topics.health, self.topics.rider_alerts, self.topics.positions],
-                self.topics.group("backend"),
+                backend_group(self.topics),
             ):
                 try:
                     if msg.topic == self.topics.decisions:

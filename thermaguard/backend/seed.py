@@ -39,6 +39,13 @@ ORGS = [
 CREDENTIALS_FILE = Path(os.environ.get("DEMO_CREDENTIALS_FILE") or ROOT / "data" / "demo_credentials.md")
 
 
+def demo_password() -> str:
+    """DEMO_PASSWORD (set as a secret on a cloud host) gives every seeded demo account the same
+    known password; otherwise each gets a random one, written to the git-ignored credentials file."""
+    fixed = os.environ.get("DEMO_PASSWORD", "").strip()
+    return fixed if len(fixed) >= 10 else generate_password()
+
+
 def seed_if_empty(db: Session) -> bool:
     if db.scalar(select(Org).limit(1)) is not None:
         return False
@@ -55,7 +62,7 @@ def seed_if_empty(db: Session) -> bool:
         for vid in vehicles:
             db.add(Vehicle(vehicle_id=vid, org_id=org_id))
         for email, display, role in users:
-            pw = generate_password()
+            pw = demo_password()
             db.add(
                 User(
                     user_id=new_id("USR"),
@@ -93,7 +100,7 @@ def seed_demo_riders(db: Session) -> bool:
     for email, display, vehicles in DEMO_RIDERS:
         if db.scalar(select(User).where(User.email == email)) is not None:
             continue
-        pw = generate_password()
+        pw = demo_password()
         u = User(
             user_id=new_id("USR"),
             org_id="org_vortex",

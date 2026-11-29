@@ -1,0 +1,45 @@
+# Render Blueprint: one web service for the ThermaGuard dashboard + API + simulator.
+# Stream processing stays in Condense (risk engine + rider notifier transforms).
+# Values marked `sync: false` are secrets: Render asks for them when you create the Blueprint.
+services:
+  - type: web
+    name: thermaguard
+    runtime: docker
+    dockerfilePath: ./Dockerfile.web
+    plan: free
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        value: 20.219.168.118:9093
+      - key: KAFKA_SECURITY_PROTOCOL
+        value: SASL_PLAINTEXT
+      - key: KAFKA_SASL_MECHANISM
+        value: SCRAM-SHA-512
+      - key: KAFKA_TOPIC_PREFIX
+        value: vortex_
+      - key: KAFKA_USERNAME
+        sync: false
+      - key: KAFKA_PASSWORD
+        sync: false
+      # its own consumer group, so it never splits messages with a backend on a laptop
+      - key: BACKEND_CONSUMER_GROUP
+        value: vortex_backend_cloud
+      - key: EMBED_SIMULATOR
+        value: "1"
+      - key: SIM_VEHICLES
+        value: "7"
+      # read-only "Explore as demo viewer" button for the jury (no password)
+      - key: PUBLIC_DEMO_LOGIN
+        value: "1"
+      # known password for the team's demo accounts (admin@vortex.example etc.); 10+ characters
+      - key: DEMO_PASSWORD
+        sync: false
+      # optional: rider SMS and AI briefing (leave empty to keep them simulated / rule-based)
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_SMS_FROM
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

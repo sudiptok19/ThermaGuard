@@ -155,3 +155,17 @@ Staff see where every vehicle is, coloured by battery risk, together with chargi
 - **Map:** Leaflet with OpenStreetMap tiles (attribution shown, greyed with a CSS filter to match the dashboard). CARTO's free tiles now need an API key, so they were dropped. Markers use the reserved status colours with icon and label; Critical markers pulse (static under reduced motion), and stale positions fade.
 - **Verified 29 Nov (offline stack):** 5 vehicles placed and moving in Kolkata (3 riding at ~30 km/h, 1 parked, 1 charging at Park Street). EV-002 cell imbalance ×2 turned its marker Critical (G4, score 75) after 146 s, with the safety pop-up.
 - **Condense setup:** create the topic `vortex_vehicle_positions` in the sandbox UI (same settings as the others) before restarting `run.sh condense`; the connection check lists it as required.
+
+### D-26 · Cloud deployment of the dashboard (Render), stream processing stays in Condense
+So the jury can open the live app without our laptop, the backend, the dashboard and the synthetic EV simulator run as **one web service on Render**, built from GitHub (`Dockerfile.web`, Blueprint `render.yaml`). It connects to **Condense Kafka**; the risk engine and rider notifier remain Condense transforms, so the Condense part of the architecture is unchanged.
+- **One origin:** the built dashboard is served by FastAPI (`FRONTEND_DIST`) next to `/api` and `/ws`, so the session cookie and WebSocket need no CORS. Unknown non-API paths return `index.html` (client routes), and a path can never escape the dist folder. `--proxy-headers` makes cookies Secure behind Render's HTTPS.
+- **Embedded simulator** (`EMBED_SIMULATOR=1`): the fleet runs inside the web service and publishes to Condense. **Only one simulator may run at a time**: two would publish the same vehicle ids and confuse the engine. Stop the laptop stack while the cloud one runs.
+- **Own consumer group** (`BACKEND_CONSUMER_GROUP=vortex_backend_cloud`, must keep the `vortex_` prefix), so a laptop backend and the cloud backend never split messages between them.
+- **Logins without sharing passwords:**
+  - `DEMO_PASSWORD` (a secret on the host) gives the team's seeded demo accounts a known password, because a container's generated credentials file can't be read.
+  - `PUBLIC_DEMO_LOGIN=1` adds **"Explore as demo viewer (read-only)"** on the login page: it signs in as the demo organisation's **viewer** (never a higher role), who can look but not change anything. The submission form must not contain passwords, so the jury uses this.
+- **Limits:**
+  - Render's free plan sleeps after inactivity: the first visit wakes it (about a minute) and the simulator restarts.
+  - SQLite in the container is not persistent, so incidents reset when the service restarts.
+  - Twilio and Anthropic keys are optional on the host; without them messages are simulated and briefings use the fallbacks.
+- **Verified 29 Nov:** the image builds (Node 24 for the dashboard; `npm install` because the macOS lock file lacks Linux-only optional packages). Run locally in offline mode, it served the dashboard, client routes, the rider service worker and the API. The demo-viewer button signed in as the viewer, and the fleet overview streamed live.

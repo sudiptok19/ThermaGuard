@@ -78,6 +78,16 @@ uv run python -m scripts.demo_story --recover-after 300   # in a second terminal
 `--reset` only restores the healthy baselines.
 Then use the simulation bar as admin, e.g. EV-002 → Cell-group imbalance ×2 → Watch → Critical (G4) in about 2½ min.
 
+## Deploy (Render)
+
+The dashboard, API and simulator run as one web service; the risk engine and rider notifier stay in Condense.
+1. Push to GitHub. On **render.com** choose **New → Blueprint**, pick this repository, and Render reads `render.yaml`.
+2. Fill in the secrets it asks for: `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `DEMO_PASSWORD` (10+ characters, for the team's demo accounts). Twilio and Anthropic keys are optional.
+3. Deploy. The app is at `https://<service>.onrender.com`. The login page offers **Explore as demo viewer (read-only)** for visitors.
+4. **Run only one simulator:** stop `./scripts/run.sh condense` on your laptop while the cloud service runs.
+
+The free plan sleeps when idle; the first visit takes about a minute to wake it.
+
 ## Develop
 
 ```bash

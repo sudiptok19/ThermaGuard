@@ -12,11 +12,13 @@ import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, HTTPException, WebSocket
+from fastapi.responses import FileResponse
 
 from thermaguard.backend.api import router
 from thermaguard.backend.auth import websocket_principal
@@ -110,6 +112,25 @@ def create_app(
                 ),
             ]
             log.info("local mode: simulator + processor + rider notifier running in-process (SYNTHETIC data)")
+        elif os.environ.get("EMBED_SIMULATOR") == "1":
+            # cloud deploy: the synthetic fleet runs inside this process and publishes to Condense
+            # Kafka; the risk engine and rider notifier stay in Condense.
+            fleet = make_fleet(int(os.environ.get("SIM_VEHICLES", "7")))
+            app.state.sim = InProcessSim(fleet)
+            tasks.append(
+                asyncio.create_task(
+                    publish_loop(
+                        b,
+                        settings.topics.telemetry,
+                        fleet,
+                        positions_topic=settings.topics.positions,
+                        movers=make_movers(fleet),
+                    )
+                )
+            )
+            log.info(
+                "condense mode with embedded simulator (SYNTHETIC data) -> %s", settings.topics.telemetry
+            )
         else:
             app.state.sim = HttpSim(os.environ.get("SIM_CONTROL_URL", "http://127.0.0.1:8100"))
             log.info("condense mode: consuming %s", settings.topics.decisions)
@@ -143,7 +164,27 @@ def create_app(
             return
         await ws.app.state.live.serve(ws, p.org_id)
 
+    mount_frontend(app)
     return app
+
+
+def mount_frontend(app: FastAPI) -> None:
+    """Serve the built dashboard (FRONTEND_DIST) from the same origin as the API, so the session
+    cookie and WebSocket need no CORS. Unknown non-API paths return index.html (client routes)."""
+    dist = os.environ.get("FRONTEND_DIST")
+    if not dist or not Path(dist, "index.html").exists():
+        return
+    root = Path(dist).resolve()
+    index = root / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith(("api/", "ws/")):
+            raise HTTPException(404, "Not found.")
+        target = (root / path).resolve()
+        if path and target.is_file() and root in target.parents:
+            return FileResponse(target)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")

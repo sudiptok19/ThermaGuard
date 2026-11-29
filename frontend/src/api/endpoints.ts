@@ -121,6 +121,10 @@ export const api = {
   login: (email: string, password: string) =>
     request<Me>('/api/auth/login', { json: { email, password }, skipAuthRedirect: true }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  /** Public read-only demo viewer (only when the server enables it). */
+  demoLogin: () => request<Me>('/api/auth/demo-login', { method: 'POST', skipAuthRedirect: true }),
+  demoLoginAvailable: () =>
+    request<{ demo_login?: boolean }>('/api/capabilities', { skipAuthRedirect: true }).then((c) => c.demo_login === true),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('/api/auth/change-password', { json: { current_password, new_password } }),
 

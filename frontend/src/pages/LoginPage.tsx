@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Loader2, Lock } from 'lucide-react'
+import { Eye, Loader2, Lock } from 'lucide-react'
+import { api } from '@/api/endpoints'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
 import { Alert, Card, Input, Label } from '@/components/ui/primitives'
@@ -23,6 +24,30 @@ export function LoginPage() {
   const [params] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
+  const [demoAvailable, setDemoAvailable] = useState(false)
+  useEffect(() => {
+    let alive = true
+    api
+      .demoLoginAvailable()
+      .then((ok) => alive && setDemoAvailable(ok))
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+  const [demoBusy, setDemoBusy] = useState(false)
+  const enterDemo = async () => {
+    setError(null)
+    setDemoBusy(true)
+    try {
+      useAuth.getState().setMe(await api.demoLogin())
+      navigate(safeNext(params.get('next')), { replace: true })
+    } catch {
+      setError('The demo viewer is not available right now.')
+    } finally {
+      setDemoBusy(false)
+    }
+  }
 
   if (status === 'authenticated' && me) {
     return <Navigate to={me.must_change_password ? '/change-password' : safeNext(params.get('next'))} replace />
@@ -101,6 +126,17 @@ export function LoginPage() {
               Sign in
             </Button>
           </form>
+          {demoAvailable && (
+            <div className="mt-5 grid gap-2 border-t pt-5">
+              <Button type="button" variant="outline" onClick={enterDemo} disabled={demoBusy}>
+                {demoBusy ? <Loader2 className="animate-spin" /> : <Eye />}
+                Explore as demo viewer (read-only)
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                No password needed. Look around the live demo; changes are disabled.
+              </p>
+            </div>
+          )}
           {import.meta.env.DEV && (
             <p className="mt-6 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
               Local demo: accounts are in <code>data/demo_credentials.md</code>.

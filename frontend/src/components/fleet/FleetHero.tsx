@@ -119,7 +119,11 @@ export function FleetHero() {
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/80">
             <span className={cn('tg-live-dot size-2 rounded-full', socket === 'open' ? 'bg-emerald-400' : 'bg-gray-400')} />
-            {socket === 'open' ? 'Live · streaming on Condense Kafka' : 'Reconnecting…'}
+            {socket !== 'open'
+              ? 'Reconnecting…'
+              : health?.stream_mode === 'local'
+                ? 'Live · offline mode (in-memory stream)'
+                : 'Live · streaming on Condense Kafka'}
           </div>
           <h2 className={cn('mt-3 text-2xl leading-tight font-semibold md:text-[28px]', headline.color)} aria-live="polite">
             {headline.text}

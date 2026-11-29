@@ -1,0 +1,32 @@
+# ThermaGuard web service for a cloud host (e.g. Render): backend API + live WebSocket + the built
+# dashboard + the synthetic EV simulator in ONE container. It talks to Condense Kafka; the risk
+# engine and rider notifier keep running as Condense transforms (see the root Dockerfile).
+# Secrets (Kafka password, demo password, optional Twilio / Anthropic keys) come from the host's
+# environment settings, never from this image.
+
+# ---- 1. build the dashboard
+FROM node:24-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm install --no-audit --no-fund  # lock file is from macOS; npm adds Linux-only optional deps
+COPY frontend/ ./
+RUN npm run build
+
+# ---- 2. backend
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    FRONTEND_DIST=/app/frontend_dist \
+    EMBED_SIMULATOR=1 \
+    SEED_DEMO=1
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+COPY thermaguard ./thermaguard
+COPY config ./config
+COPY --from=web /web/dist ./frontend_dist
+RUN useradd --create-home --uid 10001 app && mkdir -p /app/data && chown -R app /app/data
+USER app
+EXPOSE 10000
+# --proxy-headers: the host terminates HTTPS, so cookies are marked Secure correctly.
+CMD ["sh", "-c", "uvicorn thermaguard.backend.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'"]

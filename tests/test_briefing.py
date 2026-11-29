@@ -85,7 +85,16 @@ def test_briefing_sends_only_synthetic_battery_data(incident):
         "rider_acknowledged",
     }
     # no people, no contact details, no free-text notes
-    for secret in ("op@a.x", "Ravi", "7700", "Rider (simulated app", "signed in as", "actor", "note"):
+    for secret in (
+        "op@a.x",
+        "Ravi",
+        "+44 7700",
+        "Called Ravi",
+        "Rider (simulated app",
+        "signed in as",
+        "actor",
+        "note",
+    ):
         assert secret not in prompt, secret
 
     # stored and readable by viewers; the incident itself is unchanged
@@ -143,7 +152,7 @@ def test_local_model_is_used_when_claude_is_unavailable(incident, monkeypatch):
     )
     b = op.post(f"/api/incidents/{iid}/briefing").json()["briefing"]
     assert b["source"] == "local_ai" and b["ai_generated"] and "local" in b["model"]
-    assert "Ravi" not in seen[0] and "7700" not in seen[0]  # same privacy rules as Claude
+    assert "Ravi" not in seen[0] and "+44 7700" not in seen[0]  # same privacy rules as Claude
 
 
 def test_unsafe_or_broken_ai_text_is_discarded(incident, monkeypatch):

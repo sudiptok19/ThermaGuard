@@ -6,6 +6,7 @@ organisation's resource answers 404. Public: login, liveness and capabilities on
 
 from __future__ import annotations
 
+import os
 from typing import Annotated, Any
 
 import httpx
@@ -103,6 +104,7 @@ def capabilities(request: Request) -> dict:
         "history": True,
         "config": True,
         "stream_mode": mode,
+        "demo_login": demo_login_enabled(),
     }
 
 
@@ -114,9 +116,13 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=256)
 
 
-@router.post("/auth/login")
-def login(body: LoginIn, request: Request, response: Response, db: DB) -> dict:
-    user, token, csrf = auth.login(db, body.email, body.password)
+def demo_login_enabled() -> bool:
+    return os.environ.get("PUBLIC_DEMO_LOGIN") == "1"
+
+
+def _start_session(
+    request: Request, response: Response, db: Session, user: User, token: str, csrf: str
+) -> dict:
     response.set_cookie(
         COOKIE,
         token,
@@ -139,6 +145,27 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> dict:
         user.must_change_password,
     )
     return me_payload(p)
+
+
+@router.post("/auth/demo-login")
+def demo_login(request: Request, response: Response, db: DB) -> dict:
+    """Public read-only demo (jury): signs in as the demo organisation's VIEWER without a
+    password. Only when the server sets PUBLIC_DEMO_LOGIN=1; viewers cannot change anything."""
+    if not demo_login_enabled():
+        raise HTTPException(404, "Not found.")
+    email = os.environ.get("DEMO_VIEWER_EMAIL", "viewer@vortex.example")
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None or not user.is_active or user.role != "viewer":
+        raise HTTPException(404, "Demo account not available.")
+    token, csrf = auth.create_session(db, user)
+    db.commit()
+    return _start_session(request, response, db, user, token, csrf)
+
+
+@router.post("/auth/login")
+def login(body: LoginIn, request: Request, response: Response, db: DB) -> dict:
+    user, token, csrf = auth.login(db, body.email, body.password)
+    return _start_session(request, response, db, user, token, csrf)
 
 
 @router.get("/auth/me")
